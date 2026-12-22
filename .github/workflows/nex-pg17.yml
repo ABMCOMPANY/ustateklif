@@ -1,0 +1,41 @@
+name: NEX PostgreSQL 17 QA
+
+# No push trigger: opening a dedicated PR is a separate, approved action.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches:
+      - fix/e7-mobile-pwa-integration
+
+permissions: {}
+
+jobs:
+  postgres17-smoke:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'qa/nex-pg17'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: nex_ci_ephemeral
+          POSTGRES_DB: nex_test
+        options: >-
+          --health-cmd "pg_isready -U postgres -d nex_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Verify isolated PostgreSQL 17
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          version="$(docker exec "$PG_CONTAINER" psql -X -U postgres -d nex_test -v ON_ERROR_STOP=1 -Atc 'SHOW server_version_num')"
+          [[ "$version" =~ ^[0-9]+$ ]]
+          (( version >= 170000 && version < 180000 ))
+          docker exec "$PG_CONTAINER" psql -X -U postgres -d nex_test -v ON_ERROR_STOP=1 -c 'SELECT version(), current_database();'
+          docker exec "$PG_CONTAINER" psql -X -U postgres -d nex_test -v ON_ERROR_STOP=1 -c 'BEGIN; CREATE TABLE nex_smoke (id integer PRIMARY KEY); INSERT INTO nex_smoke VALUES (1); ROLLBACK;'
+          echo 'PostgreSQL 17 smoke: PASS. NEX migration, RLS and race tests: NOT TESTED.'
