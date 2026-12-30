@@ -1,4 +1,5 @@
 import {PGlite} from '@electric-sql/pglite'
+import {checks} from './finance.mjs'
 import {readFileSync,readdirSync} from 'node:fs'
 const db=new PGlite()
 let file,sql
@@ -16,5 +17,6 @@ try{
  try{await run('tests/'+test);console.log('PASS',test)}
  catch(e){console.error('FAIL',test,e.message,e.where?.slice(-300));process.exitCode=1;await db.exec('rollback')}
  }
+ file='finance';sql=checks;await db.exec(sql);console.log('PASS finance')
 }catch(e){console.error(file,e.message,e.where,sql?.slice(Math.max(0,e.position-60),Number(e.position)+100));process.exitCode=1}
 finally{await db.close()}

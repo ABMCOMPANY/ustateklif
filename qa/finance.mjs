@@ -1,0 +1,60 @@
+import {readFileSync} from 'node:fs'
+import assert from 'node:assert/strict'
+export const customer='2e687688-b840-4fc3-88fe-2ad8d206b716', expert='994f3165-3682-47a5-86a4-85cda75353b7'
+const other='2d79e6e0-0ce6-4fed-abf1-e156d2bd2a5b'
+const flow=readFileSync('tests/job_lifecycle_rollback.sql','utf8')
+const start=flow.indexOf('do $test$')
+const end=flow.indexOf("raise exception 'T10")
+assert(start>0&&end>start)
+export const setup=flow.slice(0,start)+`
+select public.set_listing_payment_choice(listing_id,'cash') from _s6_ids;
+select public.set_listing_payment_choice(listing_id,'cash') from _s6_ids;
+insert into public.promotions(code,title,discount_type,discount_value,status)
+ values('F019TEST','Test','percent',12.35,'active');
+select public.apply_promotion_to_selected_listing('F019TEST',listing_id) from _s6_ids;
+`+flow.slice(start,flow.lastIndexOf('do $test$',end))
+export const due=153387
+export const checks=setup+`
+do $check$
+declare
+ lid bigint:=(select listing_id from _s6_ids);
+ pid uuid:=(select id from public.payment_transactions where listing_id=lid);
+ early bigint:=(select legacy_listing_id from _s6_ids);
+begin
+ if not exists(select from public.payment_transactions where id=pid and payable_amount=1533.87 and discount_amount=216.13)
+ then raise exception 'cent rounding %',(select payable_amount from public.payment_transactions where id=pid); end if;
+ if has_function_privilege('authenticated','public.confirm_cash_payment(bigint)','execute')
+ or has_function_privilege('anon','public.confirm_cash_payment(bigint,bigint)','execute')
+ or has_table_privilege('authenticated','public.payment_transactions','update')
+ or has_table_privilege('authenticated','public.listing_payment_choices','insert')
+ or has_schema_privilege('authenticated','finance_internal','usage')
+ then raise exception 'ACL'; end if;
+ set local role authenticated;
+ begin perform public.confirm_cash_payment(lid); raise exception 'legacy'; exception when insufficient_privilege then null; end;
+ begin perform public.confirm_cash_payment(early,180000); raise exception 'early'; exception when insufficient_privilege then null; end;
+ perform set_config('request.jwt.claim.sub','${other}',true);
+ begin perform public.confirm_cash_payment(lid,153387); raise exception 'outsider'; exception when insufficient_privilege then null; end;
+ perform set_config('request.jwt.claim.sub','${customer}',true);
+ begin perform public.confirm_cash_payment(lid,153389); raise exception 'wrong amount'; exception when sqlstate 'PT409' then null; end;
+ perform public.confirm_cash_payment(lid,153387);
+ perform public.confirm_cash_payment(lid,153387);
+ if (select status from public.payment_transactions where id=pid) is distinct from 'cash_pending' then raise exception 'premature'; end if;
+ perform set_config('request.jwt.claim.sub','${expert}',true);
+ perform public.confirm_cash_payment(lid,153387);
+ perform public.confirm_cash_payment(lid,153387);
+ reset role;
+ if (select count(*) from finance_internal.journal where payment_id=pid and kind in ('customer_cash','expert_cash','cash_complete') and due_kurus=153387)<>3
+ or (select count(*) from public.payment_events where payment_id=pid and new_status='paid')<>1
+ or (select status from public.payment_transactions where id=pid) is distinct from 'paid'
+ then raise exception 'cash ledger'; end if;
+ if exists(select from finance_internal.reconciliation_errors) then raise exception 'reconciliation'; end if;
+ begin
+   update public.listing_payment_choices set pro_cash_confirmed_at=null where listing_id=lid;
+   if not exists(select from finance_internal.reconciliation_errors where id=pid) then raise exception 'missing reconciliation error'; end if;
+   raise sqlstate 'T0001';
+ exception when sqlstate 'T0001' then null; end;
+ begin update finance_internal.journal set due_kurus=0 where payment_id=pid; raise exception 'rewrite'; exception when sqlstate '55000' then null; end;
+ begin delete from public.payment_events where payment_id=pid; raise exception 'delete'; exception when sqlstate '55000' then null; end;
+ begin update public.payment_transactions set gross_amount=1 where id=pid; raise exception 'price'; exception when check_violation then null; end;
+end $check$;
+rollback;`

@@ -7,6 +7,7 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.3.14",
-    "playwright-core": "1.52.0"
+    "playwright-core": "1.52.0",
+    "postgres": "3.4.7"
   }
 }

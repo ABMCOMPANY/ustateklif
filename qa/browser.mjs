@@ -12,7 +12,7 @@ try{
  await page.route('**/*',async r=>{
    if(r.request().url()===base+'/'){
      const res=await r.fetch()
-     return r.fulfill({response:res,body:(await res.text()).replace('if(false&&location.protocol','window.testDraft={S,A,blankDraft,persistListingDraft,readListingDraft,sb};if(false&&location.protocol')})
+     return r.fulfill({response:res,body:(await res.text()).replace('if(false&&location.protocol','window.testDraft={S,A,D,paymentPlan,promoDiscount,blankDraft,persistListingDraft,readListingDraft,sb};if(false&&location.protocol')})
    }
    return r.request().url().startsWith(base+'/')?r.continue():r.abort()
  })
@@ -41,6 +41,29 @@ try{
  assert.ok(check)
  assert.deepEqual(errors,[])
  console.log('PASS guest, draft restore and publish retry',width)
+ const finance=await page.evaluate(async()=>{
+   const {D,A,paymentPlan,promoDiscount,sb}=window.testDraft
+   const job={id:7,status:'chosen'},q={price:1750}
+   const discount=promoDiscount(q,{discount_type:'percent',discount_value:'12.35'})
+   const plan={method:'cash',discount_amount:discount}
+   D.paymentRecords[7]={cash_amount:'1533.87',status:'cash_pending'}
+   const view=()=>paymentPlan(job,q,plan,'customer')
+   if(discount!==216.13||view().includes('data-a="confirmCash"'))return false
+   job.status='done';D.workflows[7]={state:'completed'}
+   const root=document.createElement('div');root.innerHTML=view()
+   const value=root.querySelector('[data-a="confirmCash"]').dataset.v
+   let ok=false
+   window.confirm=()=>true
+   sb.rpc=async(name,params)=>{
+     ok=name==='confirm_cash_payment'&&params.p_expected_kurus===153387&&params.p_listing_id===7
+     return {error:{message:'Test'}}
+   }
+   await A.confirmCash(value)
+   D.paymentRecords[7].cash_amount='1533.88'
+   return ok&&!view().includes('data-a="confirmCash"')
+ })
+ assert.ok(finance)
+ console.log('PASS finance UI',width)
  await page.close()
  }
 }finally{server.close();await browser.close()}

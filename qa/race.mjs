@@ -1,0 +1,54 @@
+// Dedicated local test cluster only. No application or Supabase configuration is read.
+import postgres from 'postgres'
+import {randomUUID} from 'node:crypto'
+import {readFileSync,readdirSync} from 'node:fs'
+import assert from 'node:assert/strict'
+import {setup,checks,customer,expert,due} from './finance.mjs'
+const password=process.env.NEX_LOCAL_TEST_PASSWORD
+assert(password,'NEX_LOCAL_TEST_PASSWORD is required')
+const dbName='nex_test_'+randomUUID().replaceAll('-','')
+const connect=database=>postgres({host:'127.0.0.1',port:55439,user:'postgres',database,password,ssl:false,max:12,onnotice:()=>{},connect_timeout:4})
+const control=connect('postgres')
+let db
+try{
+ const [info]=await control`select current_setting('server_version') as version`
+ console.log('PostgreSQL',info.version)
+ assert.match(info.version,/^17\./)
+ await control.unsafe('create database '+dbName)
+ db=connect(dbName)
+ const boot=await db.reserve()
+ const run=s=>boot.unsafe(s).simple()
+ const file=path=>readFileSync(path,'utf8')
+ await run(file('qa/bootstrap.sql').replace(/^create role (\w+).*;$/gm,(s,role)=>"do $$begin if not exists(select from pg_roles where rolname='"+role+"') then "+s+" end if;end$$;"))
+ for(const name of readdirSync('supabase/migrations').filter(x=>x.endsWith('.sql')).sort())await run(file('supabase/migrations/'+name))
+ await run(file('qa/users.sql'))
+ for(const name of readdirSync('tests').filter(x=>x.endsWith('.sql')))await run(file('tests/'+name))
+ await run(checks)
+ console.log('PASS SQL suites and finance rollback')
+ await run(setup+'commit;')
+ boot.release()
+ const [p]=await db`select id,listing_id from payment_transactions where status='cash_pending' and payable_amount=1533.87`
+ const workers=await Promise.all(Array.from({length:8},()=>db.reserve()))
+ try{
+ const ids=await Promise.all(workers.map(async (w,i)=>{
+  await w`begin`
+  await w`set local role authenticated`
+  await w`select set_config('request.jwt.claim.sub',${i%2?customer:expert},true)`
+  return (await w`select pg_backend_pid() as pid`)[0].pid
+ }))
+ assert.equal(new Set(ids).size,8)
+ await Promise.all(workers.map(async w=>{
+  await w`select public.confirm_cash_payment(${p.listing_id},${due})`
+  await w`commit`
+ }))
+ }finally{await Promise.all(workers.map(async w=>{await w`rollback`;w.release()}))}
+ const [summary]=await db`select status,(select count(*)::int from finance_internal.journal where payment_id=p.id and kind in ('customer_cash','expert_cash','cash_complete')) as facts,
+ (select count(*)::int from payment_events where payment_id=p.id and new_status='paid') as paid from payment_transactions p where id=${p.id}`
+ assert.deepEqual({...summary},{status:'paid',facts:3,paid:1})
+ assert.equal((await db`select * from finance_internal.reconciliation_errors`).length,0)
+ console.log('PASS 8 concurrent confirmations',summary)
+} catch(e){console.error(e.message,e.where);process.exitCode=1}
+finally{
+ if(db){await db.end({timeout:2});await control.unsafe('drop database '+dbName)}
+ await control.end()
+}

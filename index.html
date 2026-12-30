@@ -2402,10 +2402,14 @@ function cleanQuoteNote(q){
     .trim();
 }
 function promoDiscount(q,p){
-  const price=Number(q&&q.price)||0;
-  let d=p.discount_type==='percent'?price*(Number(p.discount_value)||0)/100:Number(p.discount_value)||0;
-  if(p.max_discount!=null)d=Math.min(d,Number(p.max_discount)||0);
-  return Math.max(0,Math.min(price,Math.round(d*100)/100));
+  // Database prices and percentages have at most two decimal places.
+  const price=Math.round((Number(q?.price)||0)*100);
+  const value=Math.round((Number(p.discount_value)||0)*100);
+  if(!Number.isSafeInteger(price)||!Number.isSafeInteger(value)||price<=0||value<=0)return 0;
+  const discount=p.discount_type==='percent'
+    ?Number((BigInt(price)*BigInt(value)+5000n)/10000n):value;
+  const cap=p.max_discount==null?price:Math.round((Number(p.max_discount)||0)*100);
+  return Math.max(0,Math.min(price,cap,discount))/100;
 }
 const PAYMENT_STATUS={
   planned:'Ödeme planlandı',
@@ -2421,7 +2425,7 @@ function paymentPlan(l,q,pc,side){
   if(!q||!pc)return '';
   const d=Number(pc.discount_amount)||0,final=Math.max(0,Number(q.price)-d),pm=PAYMENTS[pc.method]||{label:pc.method,icon:'•'};
   const dp=Number(pc.deposit_percent)||0;
-  const deposit=pc.method==='deposit_cash'?Math.round(final*dp/100):0;
+  const deposit=pc.method==='deposit_cash'?Math.round(Math.round(final*100)*dp/100)/100:0;
   const cashDue=pc.method==='deposit_cash'?Math.max(0,final-deposit):(pc.method==='cash'?final:0);
   let extra='';
   const tx=D.paymentRecords&&D.paymentRecords[l.id];
@@ -2449,11 +2453,17 @@ function paymentPlan(l,q,pc,side){
     const done=!!pc.cash_confirmed_at;
     const verb=pc.method==='deposit_cash'?(side==='customer'?'Kalan nakdi ödedim':'Kalan nakdi aldım'):(side==='customer'?'Nakit ödemeyi yaptım':'Nakit ödemeyi aldım');
     if(done)extra+='<div class="cash-state good">✓ Nakit ödeme iki tarafça onaylandı.</div>';
-    else{
+    else if(pc.method!=='cash'||!tx||tx.status!=='cash_pending'||Number(tx.cash_amount)<=0){
+      extra+='<div class="cash-state">Bu ödeme planında nakit onayı kullanılamıyor.</div>';
+    }else if(l.status!=='done'||D.workflows[l.id]?.state!=='completed'){
+      extra+='<div class="cash-state">Nakit onayı iş tamamlandıktan sonra açılır.</div>';
+    }else if(Math.round(Number(tx.cash_amount)*100)!==Math.round(final*100)){
+      extra+='<div class="cash-state">Tutar değişti. Ödeme planını yenile.</div>';
+    }else{
       if(mine&&other)extra+='<div class="cash-state good">✓ Nakit ödeme doğrulandı.</div>';
       else if(mine)extra+='<div class="cash-state">Sen onayladın. Karşı tarafın onayı bekleniyor.</div>';
       else if(other)extra+='<div class="cash-state">Karşı taraf onayladı. Sen de doğrula.</div>';
-      extra+='<button class="btn ghost sm cash-confirm" data-a="confirmCash" data-v="'+l.id+'" '+(mine?'disabled':'')+'>'+verb+'</button>';
+      extra+='<button class="btn ghost sm cash-confirm" data-a="confirmCash" data-v="'+l.id+'|'+Math.round(final*100)+'" '+(mine?'disabled':'')+'>'+verb+'</button>';
     }
   }
   return '<section class="payment-summary service-payment"><h2>Ödeme planı</h2><div><span>Hizmet bedeli</span><b>'+tl(q.price)+'</b></div>'+(d>0?'<div class="discount"><span>Promosyon indirimi</span><b>-'+tl(d)+'</b></div>':'')+'<div class="total"><span>Ödenecek tutar</span><b>'+tl(final)+'</b></div><p>'+pm.icon+' '+esc(pm.label)+(pc.method==='deposit_cash'&&pc.deposit_percent?' · %'+pc.deposit_percent+' ön ödeme':'')+'</p>'+extra+'</section>';
@@ -4012,8 +4022,10 @@ const A={
     toast('Promosyon uygulandı: -'+tl(Number((r.data||{}).discount)||0));
   },
   async confirmCash(v){
-    if(!confirm('Nakit ödeme durumunu onaylıyor musun?'))return;
-    const r=await sb.rpc('confirm_cash_payment',{p_listing_id:+v});
+    const [id,kurus]=String(v).split('|').map(Number);
+    if(!Number.isSafeInteger(kurus)||kurus<=0||!Number.isSafeInteger(id))return;
+    if(!confirm(tl(kurus/100)+' tutarındaki nakit ödemeyi onaylıyor musun?'))return;
+    const r=await sb.rpc('confirm_cash_payment',{p_listing_id:id,p_expected_kurus:kurus});
     if(r.error){toast(r.error.message||'Nakit ödeme onaylanamadı.');return}
     await refresh();toast('Nakit ödeme onayın kaydedildi.');
   },
