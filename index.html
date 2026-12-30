@@ -2174,7 +2174,8 @@ const initials=n=>String(n||'U').trim().charAt(0).toLocaleUpperCase('tr-TR');
 function serviceMatch(p,k){
   return Array.isArray(p&&p.service_categories)&&p.service_categories.includes(k);
 }
-const expertReady=p=>!!(p&&p.account_status==='active'&&p.expert_status==='active'&&Array.isArray(p.service_categories)&&p.service_categories.length&&String(p.service_city||'').trim()&&String(p.title||'').trim()&&String(p.bio||'').trim());
+const expertReady=p=>p?.account_status==='active'&&expertCardReady(p);
+const expertCardReady=p=>!!(p&&p.expert_status==='active'&&Array.isArray(p.service_categories)&&p.service_categories.length&&String(p.service_city||'').trim()&&String(p.title||'').trim()&&String(p.bio||'').trim());
 const expertDraft=p=>({categories:[...((p&&p.service_categories)||[])],city:p&&p.service_city||'',districts:((p&&p.service_districts)||[]).join(', '),title:p&&p.title||'',bio:p&&p.bio||''});
 const GUEST_DRAFT_KEY='tamisim-listing-draft-v1';
 const LISTING_DRAFT_MAX_AGE=24*60*60*1000;
@@ -2207,6 +2208,10 @@ function finishGuestTransfer(){
 function persistListingDraft(){
   if(!S.draft)return false;
   const {photos,...draft}=safeDraft(S.draft);
+  if(uid()){
+    S.draft.publishRequest??=crypto.randomUUID();
+    draft.publishRequest=S.draft.publishRequest;
+  }
   if(uid()&&(S.draft.photos?.length||S.draft.photosNeedReselection))draft.hadPhotos=true;
   try{
     sessionStorage.setItem(listingDraftKey(uid()),JSON.stringify({...draft,step:S.createStep,savedAt:Date.now()}));
@@ -2226,6 +2231,7 @@ function readListingDraft(owner){
     }
     if(owner&&(!Number.isInteger(raw.step)||raw.step<1||raw.step>6))return null;
     const draft=safeDraft(raw);
+    if(draft&&owner&&typeof raw.publishRequest==='string'&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(raw.publishRequest))draft.publishRequest=raw.publishRequest;
     if(draft&&owner&&raw.hadPhotos===true)draft.photosNeedReselection=true;
     return draft?{draft,step:Math.min(6,Math.max(1,Number(raw.step)||1))}:null;
   }catch(e){return null}
@@ -2279,21 +2285,25 @@ function draftExpertPreview(d){
   return `<section class="draft-experts"><div class="draft-experts-head"><div><span class="section-kicker">Gerçek uygunluk</span><h3>${esc(d.city)} için ${p.total} aktif uzman</h3></div><span class="draft-live"><i></i> Canlı</span></div><div class="draft-experts-summary">${d.district?`<span>${esc(d.district)} yakınında ${p.nearby}</span>`:''}<span>${esc(d.city)} genelinde ${p.total}</span></div><div class="draft-expert-list">${p.rows.map(x=>{const verified=!!(x.identity_verified||x.vocational_verified||x.business_verified);return `<div class="draft-expert"><div class="draft-avatar">${esc(initials(x.name))}</div><div class="draft-expert-main"><b>${esc(x.name||'Uzman')}</b><small>${esc(x.title||KAT[d.kat].ad)} · ${esc(x.service_city)}</small><div class="draft-expert-meta">${x.rating!=null?'<span>★ '+Number(x.rating).toFixed(1)+'</span>':'<span>Yeni uzman</span>'}${Number(x.jobs||0)?'<span>'+Number(x.jobs)+' iş</span>':''}${x.nearby?'<span>Yakındaki</span>':''}${verified?'<span class="verified-mini">✓ Doğrulanmış</span>':''}</div></div></div>`}).join('')}</div></section>`;
 }
 
+const profileCards=ids=>sb.rpc('profile_cards',{p_ids:ids});
+const visibleListings=ids=>sb.rpc('visible_listings',{p_ids:ids});
 let expertLoadP=null;
 async function loadExpertDirectory(){
   if(S.expertsLoaded)return;
   if(expertLoadP)return expertLoadP;
+  const current=sessionGuard();
   expertLoadP=(async()=>{
     const ar=await sb.rpc('expert_authorizations');
     if(ar.error)throw ar.error;
-    const authRows=ar.data||[],ids=authRows.map(x=>x.user_id);
-    const pr=ids.length?await sb.from('profiles').select('id,name,title,bio,services,service_categories,expert_status,service_areas,service_city,service_districts,phone_verified,identity_verified,vocational_verified,business_verified,account_status,created_at').in('id',ids).limit(120):{data:[]};
+    const authRows=(ar.data||[]).slice(0,120),ids=authRows.map(x=>x.user_id);
+    const pr=ids.length?await profileCards(ids):{data:[]};
     if(pr.error)throw pr.error;
     let stats=[];
     if(ids.length){
       const st=await sb.from('pro_stats').select('*').in('pro_id',ids);
       if(!st.error)stats=st.data||[];
     }
+    if(!current())return;
     (pr.data||[]).forEach(p=>{D.profiles[p.id]=p});
     D.expertAuth=Object.fromEntries(authRows.map(x=>[x.user_id,x.categories||[]]));
     stats.forEach(s=>{D.stats[s.pro_id]=s});
@@ -2303,7 +2313,7 @@ async function loadExpertDirectory(){
 }
 function directoryExpertIds(){
   return Object.entries(D.profiles||{}).filter(([id,p])=>{
-    return id!==uid()&&expertReady(p)&&Array.isArray(D.expertAuth[id]);
+    return id!==uid()&&expertCardReady(p)&&Array.isArray(D.expertAuth[id]);
   }).filter(([id,p])=>S.expertFilter==='hepsi'||serviceMatch(p,S.expertFilter))
     .sort((a,b)=>{const sa=stat(a[0]),sb=stat(b[0]);return Number(sb.rating||0)-Number(sa.rating||0)||Number(sb.jobs||0)-Number(sa.jobs||0)})
     .map(([id])=>id);
@@ -2522,7 +2532,7 @@ async function refreshSessionData(me,current){
   const openIds=open.map(l=>l.id);
   const [qMine,extra,cnt]=await Promise.all([
     mineIds.length?sb.from('quotes').select('*').in('listing_id',mineIds).then(chk):[],
-    extraIds.length?sb.from('listings').select('*').in('id',extraIds).then(chk):[],
+    extraIds.length?visibleListings(extraIds).then(chk):[],
     openIds.length?sb.from('quote_counts').select('*').in('listing_id',openIds).then(chk):[]
   ]);
   if(!current())return false;
@@ -2530,14 +2540,14 @@ async function refreshSessionData(me,current){
   const quotes={};[...qMine,...myq].forEach(q=>{quotes[q.id]=q});
   const quoteIds=Object.keys(quotes).map(Number);
   const counts={};cnt.forEach(c=>{counts[c.listing_id]=c.n});
-  const pids=new Set([me]);
+  const pids=new Set([me,...(S.expertsLoaded?Object.keys(D.expertAuth):[])]);
   Object.values(quotes).forEach(q=>pids.add(q.pro));
   Object.values(listings).forEach(l=>pids.add(l.owner));
   const ids=[...pids];
   const partyIds=Object.values(listings).filter(l=>l.status!=='open'&&(l.owner===me||(quotes[l.chosen_quote]&&quotes[l.chosen_quote].pro===me))).map(l=>l.id);
   const listingIds=Object.keys(listings).map(Number);
   const [pr,st,ms,pm,ph,pc,pt,ap,wf,sn,rv,vr,pa]=await Promise.all([
-    sb.from('profiles').select('id,name,title,bio,services,service_categories,expert_status,service_areas,service_city,service_districts,phone_verified,identity_verified,vocational_verified,business_verified,account_status,created_at').in('id',ids).then(chk),
+    profileCards(ids).then(chk),
     sb.from('pro_stats').select('*').in('pro_id',ids).then(chk),
     partyIds.length?sb.from('messages').select('*').in('listing_id',partyIds).order('created_at').then(chk):[],
     quoteIds.length?sb.from('preselection_messages').select('id,listing_id,quote_id,customer_id,professional_id,sender_id,body,created_at').in('quote_id',quoteIds).order('created_at').then(chk):[],
@@ -2572,10 +2582,9 @@ async function refreshSessionData(me,current){
   const sig=JSON.stringify({listings,quotes,counts,profiles,stats,msgs,preMsgs,paymentChoices,paymentRecords,appointments,workflows,snapshots,reviews,verifications:vr,partners,notifications,photos:Object.fromEntries(Object.entries(photos).map(([k,v])=>[k,v.map(x=>x.path)]))});
   const changed=sig!==D.sig;
   if(D.qMine!==undefined&&qMine.length>D.qMine)toast('Yeni teklif geldi');
-  const mergedProfiles=S.expertsLoaded?{...(D.profiles||{}),...profiles}:profiles;
   const mergedStats=S.expertsLoaded?{...(D.stats||{}),...stats}:stats;
-  D={listings,mine,open,quotes,counts,profiles:mergedProfiles,expertAuth:D.expertAuth||{},stats:mergedStats,msgs,preMsgs,photos,paymentChoices,paymentRecords,appointments,workflows,snapshots,reviews,verifications:vr,partners,notifications,blocks,sig,qMine:qMine.length};
-  if(mergedProfiles[me])S.profile=mergedProfiles[me];
+  D={listings,mine,open,quotes,counts,profiles,expertAuth:D.expertAuth||{},stats:mergedStats,msgs,preMsgs,photos,paymentChoices,paymentRecords,appointments,workflows,snapshots,reviews,verifications:vr,partners,notifications,blocks,sig,qMine:qMine.length};
+  if(profiles[me])S.profile=profiles[me];
   return changed;
 }
 async function boot(){
@@ -3078,8 +3087,35 @@ function detailPromptFor(k){
     diger:['İhtiyacını biraz daha anlat','İşi, ölçü, adet, süre ve özel durumları açıkça anlat.']
   };return m[k]||['İşi biraz daha anlat','Yapılmasını istediğin işi ve önemli detayları yaz.'];
 }
+const publishText=(tr,ar)=>document.documentElement.lang==='ar'?ar:tr;
+async function uploadListingPhoto(owner,id,photo,i,current){
+  const f=photo.file,bytes=await crypto.subtle.digest('SHA-256',await f.arrayBuffer());
+  const digest=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
+  const ext=f.type==='image/jpeg'?'jpg':f.type.split('/')[1];
+  // Reselecting files in a different order after reload must reuse the same paths.
+  const path=`${owner}/${id}/${digest}.${ext}`;
+  if(!current())return;
+  const up=await sb.storage.from('listing-photos').upload(path,f,{contentType:f.type,upsert:false});
+  if(!current())return;
+  // The previous upload may have succeeded even if its response was lost.
+  if(up.error){
+    if(up.error.error!=='Duplicate'&&String(up.error.statusCode)!=='409')throw up.error;
+    const check=await sb.storage.from('listing-photos').createSignedUrl(path,60);
+    if(check.error||!check.data?.signedUrl)throw up.error;
+    if(!current())return;
+  }
+  // Never delete an object after an ambiguous metadata response.
+  const pr=await sb.from('listing_photos').upsert({listing_id:id,owner,path,sort_order:i},{onConflict:'path',ignoreDuplicates:true});
+  if(pr.error)throw pr.error;
+  photo.saved=true;
+}
 function vNew(){
   const d=S.draft||blankDraft(),step=Math.min(6,Math.max(1,Number(S.createStep)||1)),q=S.catSearch.trim().toLocaleLowerCase('tr-TR'),prompt=detailPromptFor(d.kat);
+  if(S.user&&d.failedPhotos?.length)return `<section class="create-flow" data-step="6">
+    <div class="field create-card" role="status"><h2>${publishText("İlanın yayında","طلبك منشور")}</h2>
+    <p>${publishText("Yüklemesi doğrulanamayan fotoğraflar","تعذّر تأكيد رفع الصور التالية")} · ${d.failedPhotos.join(', ')}</p></div>
+    <div class="create-actions"><button class="btn ghost" data-a="publish" data-v="skip">${publishText("İlana git","عرض الطلب")}</button>
+    <button class="btn" id="pub" data-a="publish" ${canPub(d)&&!S.busy?'':'disabled'}>${publishText("Tekrar dene","أعد المحاولة")}</button></div></section>`;
   const entries=Object.entries(KAT).filter(([,v])=>!q||v.ad.toLocaleLowerCase('tr-TR').includes(q)||v.grup.toLocaleLowerCase('tr-TR').includes(q)||v.sorunlar.some(x=>x.toLocaleLowerCase('tr-TR').includes(q)));
   const groups=[...new Set(entries.map(([,v])=>v.grup))];
   const cats=groups.map(g=>`<div class="catgroup"><h3>${esc(g)}</h3><div class="cats">${entries.filter(([,v])=>v.grup===g).map(([k,v])=>`<button class="cat" data-a="pickKat" data-v="${k}" aria-pressed="${d.kat===k}"><span class="ico" aria-hidden="true">${iconFor(k)}</span>${esc(v.ad)}</button>`).join('')}</div></div>`).join('');
@@ -3096,7 +3132,7 @@ function vNew(){
 }
 function quoteSuitability(q,l,offers){
   const p=prof(q.pro),s=stat(q.pro);
-  const eligible=expertReady(p)&&serviceMatch(p,l.category)&&locationMatch(l,p);
+  const eligible=expertCardReady(p)&&serviceMatch(p,l.category)&&locationMatch(l,p);
   if(!eligible)return {eligible:false,score:Number.NEGATIVE_INFINITY,reasons:[]};
   let score=0;
   const reasons=[];
@@ -3832,28 +3868,41 @@ const A={
   cancelDraft(){(S.draft&&S.draft.photos||[]).forEach(x=>URL.revokeObjectURL(x.preview));clearListingDraft(uid());S.draft=null;S.createStep=1;S.expertPreview={key:'',loading:false,rows:[],total:0,nearby:0};S.view='list';S.guestCat=null},
   zaman(v){if(ZAMAN.includes(v)){S.draft.zaman=v;persistListingDraft()}},
   removePhoto(v){const i=+v,x=S.draft.photos[i];if(x){URL.revokeObjectURL(x.preview);S.draft.photos.splice(i,1);persistListingDraft()}},
-  async publish(){
-    const d=S.draft;if(!canPub(d))return;
-    const owner=uid();
-    const r=await sb.from('listings').insert({owner:uid(),category:d.kat,problems:d.sorunlar,note:d.not.trim(),area:[d.neighborhood,d.district,d.city].filter(Boolean).join(', '),city:d.city,district:d.district.trim(),neighborhood:d.neighborhood.trim(),when_text:d.zaman}).select().single();
-    if(r.error)throw r.error;
-    if(S.draft===d)clearListingDraft(owner);
-    let photoFailed=false;
-    const files=(d.photos||[]).map(x=>x.file);
-    for(let i=0;i<files.length;i++){
-      const f=files[i],ext=(f.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
-      const path=`${uid()}/${r.data.id}/${crypto.randomUUID()}.${ext}`;
-      const up=await sb.storage.from('listing-photos').upload(path,f,{contentType:f.type,upsert:false});
-      if(up.error){photoFailed=true;continue}
-      const pr=await sb.from('listing_photos').insert({listing_id:r.data.id,owner:uid(),path,sort_order:i});
-      if(pr.error){photoFailed=true;await sb.storage.from('listing-photos').remove([path])}
+  async publish(v){
+    const d=S.draft,owner=uid();if(!owner||!canPub(d))return;
+    const session=sessionGuard(),current=()=>session()&&S.draft===d;
+    if(!persistListingDraft()){
+      toast(publishText("Taslak kaydedilemedi. Tarayıcı depolamasını kontrol et.","تعذّر حفظ المسودة. تحقّق من مساحة المتصفح."));return;
     }
-    (d.photos||[]).forEach(x=>URL.revokeObjectURL(x.preview));
-    if(S.draft===d)clearListingDraft(owner);
-    await refresh();
-    S.sel=r.data.id;S.view='detail';S.sort='uygun';S.draft=null;
+    const r=d.publishedListing?{data:d.publishedListing}:await sb.rpc('publish_listing',{
+      p_client_request_id:d.publishRequest,p_category:d.kat,p_problems:d.sorunlar,p_note:d.not.trim(),
+      p_city:d.city,p_district:d.district.trim(),p_neighborhood:d.neighborhood.trim(),p_when_text:d.zaman
+    });
+    if(!current())return;
+    if(r.error?.code==='PT409'){
+      toast(publishText("İlan daha önce farklı bilgilerle yayınlandı. İlanlarını kontrol et.","نُشر الطلب سابقًا ببيانات مختلفة. راجع طلباتك."));return;
+    }
+    if(r.error)throw r.error;
+    const id=r.data.id,failed=[];
+    if(v!=='skip'&&r.data.status==='open'){
+      for(const [i,photo] of d.photos.entries()){
+        if(photo.saved)continue;
+        try{await uploadListingPhoto(owner,id,photo,i,current)}
+        catch{failed.push(i+1)}
+        if(!current())return;
+      }
+    }
+    let refreshed=true;
+    try{await refresh()}catch{refreshed=false}
+    if(!current())return;
+    if(failed.length){d.failedPhotos=failed;d.publishedListing=r.data;return}
+    d.photos.forEach(x=>URL.revokeObjectURL(x.preview));
+    clearListingDraft(owner);
+    S.sel=id;S.view=D.listings[id]?'detail':'list';S.sort='uygun';S.draft=null;
     clearGuestDraft();S.createStep=1;S.expertPreview={key:'',loading:false,rows:[],total:0,nearby:0};
-    toast(photoFailed?'İlan yayınlandı; bazı fotoğraflar yüklenemedi.':'İlanın yayında. Uzmanlar teklif verdikçe burada görünecek.');
+    if(!refreshed||!D.listings[id])toast(publishText("İlan yayınlandı. İlanlarını görmek için sayfayı yenile.","نُشر الطلب. حدّث الصفحة لعرض طلباتك."));
+    else if(d.photosNeedReselection||d.photos.some(x=>!x.saved))toast(publishText("İlan yayınlandı; bazı fotoğraflar yüklenemedi.","نُشر الطلب، وتعذّر رفع بعض الصور."));
+    else toast(publishText("İlanın yayında. Uzmanlar teklif verdikçe burada görünecek.","طلبك منشور. ستظهر عروض المختصين هنا عند وصولها."));
   },
   open(v){S.sel=+v;S.view='detail';S.preThread=null},
   openAppointment(){appointmentFeedback=null;S.view='appointment'},
@@ -3993,8 +4042,14 @@ const A={
     S.conversationFeedback=null;
     inp.value='';
     try{
-      const r=await sb.from('messages').insert({listing_id:S.sel,sender:uid(),body:t});
+      const owner=uid(), listing=S.sel, current=sessionGuard();
+      if(!S.messageRetry||S.messageRetry.owner!==owner||S.messageRetry.listing!==listing||S.messageRetry.body!==t)
+        S.messageRetry={owner,listing,body:t,id:crypto.randomUUID()};
+      const pending=S.messageRetry;
+      const r=await sb.rpc('send_listing_message',{p_listing_id:listing,p_body:t,p_client_request_id:pending.id});
+      if(!current())return;
       if(r.error)throw r.error;
+      if(S.messageRetry===pending)S.messageRetry=null;
     }catch(error){
       if(!inp.value)inp.value=t;
       S.conversationFeedback={key,message:errMsg(error)};
@@ -4291,7 +4346,7 @@ if(sb){
         const authHistorySteps=continued&&authState&&authState.app===NAV_STATE_KEY&&authState.guestAuth?(authDepth>1?2:authDepth):0;
         S.quoteDrafts.clear();S.quoteFor=null;S.q=null;
         S.acct=null;
-        sessionEpoch++;
+        sessionEpoch++;S.messageRetry=null;
         if(S.user){clearListingDraft(uid());unsubscribe()}
         D=emptyD();S.profile=null;S.expertsLoaded=false;
         S.isAdmin=false;S.partnerCtx=null;S.bootError='';S.loading=true;
@@ -4309,7 +4364,7 @@ if(sb){
       }
     }else{
       if(S.user){
-        sessionEpoch++;
+        sessionEpoch++;S.messageRetry=null;
         S.isAdmin=false;S.partnerCtx=null;S.bootError='';S.expertsLoaded=false;
         if(ev==='SIGNED_OUT'){
           clearGuestDraft();

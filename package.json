@@ -1,0 +1,12 @@
+{
+  "name": "tamisim-recovery",
+  "private": true,
+  "scripts": {
+    "test": "node qa/run.mjs && node qa/browser.mjs",
+    "start": "node qa/preview.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.3.14",
+    "playwright-core": "1.52.0"
+  }
+}

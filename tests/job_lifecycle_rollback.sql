@@ -79,7 +79,34 @@ select set_config('request.jwt.claim.sub','2e687688-b840-4fc3-88fe-2ad8d206b716'
 select public.propose_listing_appointment((select listing_id from _s6_ids),now()+interval '1 day',0);
 
 select set_config('request.jwt.claim.sub','994f3165-3682-47a5-86a4-85cda75353b7',true);
+-- Access checks also apply to idempotent proposal and acceptance paths.
+savepoint blocked_appointment;
+insert into public.user_blocks(blocker_id,blocked_id)
+values ('994f3165-3682-47a5-86a4-85cda75353b7','2e687688-b840-4fc3-88fe-2ad8d206b716');
+do $test$ begin
+  begin
+    perform public.accept_listing_appointment((select listing_id from _s6_ids),1);
+    raise exception 'Blocked acceptance';
+  exception when sqlstate '42501' then null; end;
+  perform set_config('request.jwt.claim.sub','2e687688-b840-4fc3-88fe-2ad8d206b716',true);
+  begin
+    perform public.propose_listing_appointment((select listing_id from _s6_ids),now()+interval '1 day',0);
+    raise exception 'Blocked proposal replay';
+  exception when sqlstate '42501' then null; end;
+end $test$;
+rollback to blocked_appointment;
+
 select public.accept_listing_appointment((select listing_id from _s6_ids),1);
+
+savepoint suspended_appointment;
+update public.profiles set account_status='suspended' where id='2e687688-b840-4fc3-88fe-2ad8d206b716';
+do $test$ begin
+  begin
+    perform public.accept_listing_appointment((select listing_id from _s6_ids),1);
+    raise exception 'Acceptance replay with suspended customer';
+  exception when sqlstate '42501' then null; end;
+end $test$;
+rollback to suspended_appointment;
 
 do $test$ begin
   if (select state from public.listing_workflows where listing_id=(select listing_id from _s6_ids))<>'scheduled' then raise exception 'T06 appointment schedule'; end if;
@@ -104,7 +131,7 @@ do $test$ begin
   begin
     perform public.advance_listing_workflow((select listing_id from _s6_ids),'in_progress',2,'00000000-0000-4000-8000-000000000003');
     raise exception 'T09 stale revision accepted';
-  exception when sqlstate '40001' then null; end;
+  exception when sqlstate 'PT409' then null; end;
 end $test$;
 select public.advance_listing_workflow((select listing_id from _s6_ids),'in_progress',3,'00000000-0000-4000-8000-000000000003');
 select public.advance_listing_workflow((select listing_id from _s6_ids),'completion_requested',4,'00000000-0000-4000-8000-000000000004');
