@@ -12,7 +12,7 @@ try{
  await page.route('**/*',async r=>{
    if(r.request().url()===base+'/app.js'){
      const res=await r.fetch()
-     return r.fulfill({response:res,body:(await res.text()).replace('if(false&&location.protocol','window.testDraft={S,A,D,render,uploadExtension,paymentPlan,promoDiscount,blankDraft,persistListingDraft,readListingDraft,sb};if(false&&location.protocol')})
+     return r.fulfill({response:res,body:(await res.text()).replace('if(false&&location.protocol','window.testDraft={S,A,D,render,signListingPhotos,uploadExtension,paymentPlan,promoDiscount,blankDraft,persistListingDraft,readListingDraft,sb};if(false&&location.protocol')})
    }
    return r.request().url().startsWith(base+'/')?r.continue():r.abort()
  })
@@ -86,6 +86,33 @@ try{
  await page.keyboard.press('Escape')
  await page.locator('#quick-menu').waitFor({state:'hidden',timeout:2000})
  assert.ok(await page.evaluate(()=>document.activeElement.id==='menubtn'))
+ assert.deepEqual(errors,[])
+ const result=await page.evaluate(async()=>{
+   const {sb,signListingPhotos}=window.testDraft
+   const calls=[]
+   const rows=Array.from({length:52},(_,i)=>({path:'p'+i}))
+   sb.storage={from:()=>({createSignedUrls:async paths=>{
+     calls.push(paths.length)
+     return {data:paths.reverse().map(path=>({path,signedUrl:'url/'+path,error:path==='p4'}))}
+   }})}
+   const signed=await signListingPhotos([...rows,rows[0]],()=>true)
+   const stale=await signListingPhotos(rows,()=>calls.length<3)
+   return [calls,signed.length,signed.every(x=>x.url==='url/'+x.path&&x.path!=='p4'),stale.length]
+ })
+ assert.deepEqual(result,[[50,2,50],52,true,0])
+ for(const viewport of [320,360,390,430,768,1280]){
+   if(width!==360)break
+   await page.setViewportSize({width:viewport,height:844})
+   for(const screen of ['main','account','notifications','support']){
+     const overflow=await page.evaluate(screen=>{
+       const {S,render}=window.testDraft
+       S.page=screen
+       render()
+       return document.documentElement.scrollWidth-innerWidth
+     },screen)
+     assert.ok(overflow<=1,screen+' overflow at '+viewport+': '+overflow)
+   }
+ }
  assert.deepEqual(errors,[])
  await page.close()
  }

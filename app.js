@@ -566,6 +566,21 @@ function errMsg(e){
 }
 
 /* ---------- veri ---------- */
+async function signListingPhotos(rows,current){
+  const paths=[...new Set(rows.map(row=>row.path).filter(Boolean))];
+  const urls=new Map();
+  for(let offset=0;offset<paths.length;offset+=50){
+    if(!current())return [];
+    const batch=paths.slice(offset,offset+50);
+    const {data,error}=await sb.storage.from('listing-photos').createSignedUrls(batch,3600);
+    if(!current())return [];
+    if(error)continue;
+    for(const item of data||[]){
+      if(!item.error&&item.signedUrl&&batch.includes(item.path))urls.set(item.path,item.signedUrl);
+    }
+  }
+  return rows.filter(row=>urls.has(row.path)).map(row=>({...row,url:urls.get(row.path)}));
+}
 async function refresh(){
   const current=sessionGuard(),me=uid();
   if(!sb||!me)return false;
@@ -622,8 +637,8 @@ async function refreshSessionData(me,current){
   if(!current())return false;
   const photos={};
   if(ph.length){
-    const signed=await Promise.all(ph.map(async x=>{const r=await sb.storage.from('listing-photos').createSignedUrl(x.path,3600);return {...x,url:r.data&&r.data.signedUrl||''}}));
-    signed.filter(x=>x.url).forEach(x=>{(photos[x.listing_id]=photos[x.listing_id]||[]).push(x)});
+    const signed=await signListingPhotos(ph,current);
+    signed.forEach(x=>{(photos[x.listing_id]=photos[x.listing_id]||[]).push(x)});
   }
   if(!current())return false;
   const profiles={};pr.forEach(p=>{profiles[p.id]=p});

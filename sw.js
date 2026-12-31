@@ -1,11 +1,12 @@
 // Yalnız statik uygulama kabuğu önbelleğe alınır; kullanıcı/API cevapları alınmaz.
-const CACHE = 'tamisim-static-v120';
+const CACHE = 'tamisim-static-v121';
 const ROOT_URL = self.registration.scope;
 const HTML_URL = new URL('./index.html', ROOT_URL).href;
 const SHELL = [
   './app.js', './vendor/supabase.js', './config.js', './turkiye-locations.js',
-  './manifest.webmanifest', './icon-192.png', './icon-512.png', './hero-person.png',
+  './manifest.webmanifest', './icon-192.png', './icon-512.png',
 ];
+const HERO_URL = new URL('./hero-person.png',ROOT_URL).href;
 const SHELL_URLS = new Set(SHELL.map((path) => new URL(path, self.registration.scope).href));
 // İki giriş adresi tek bir anonim, statik HTML kopyasını paylaşır.
 function fetchHtml() {
@@ -63,6 +64,21 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   // Yalnız açıkça listelenen statik URL'ler. Sorgulu URL'ler ve API yanıtları önbelleğe girmez.
+  // A missing promotional image must not block installation of the app shell.
+  if (req.url === HERO_URL && req.destination === 'image') {
+    e.respondWith((async () => {
+      const cache = await caches.open(CACHE);
+      const stored = await cache.match(HERO_URL);
+      if (stored) return stored;
+      const image = await fetch(HERO_URL, {credentials:'omit', redirect:'error'});
+      if (image.status === 200 && image.headers.get('content-type')?.startsWith('image/png') &&
+          !/private|no-store/i.test(image.headers.get('cache-control') || '')) {
+        await cache.put(HERO_URL, image.clone()).catch(() => {});
+      }
+      return image;
+    })());
+    return;
+  }
   if (!SHELL_URLS.has(req.url)) return;
   e.respondWith((async () => {
     try {
