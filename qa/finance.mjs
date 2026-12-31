@@ -33,9 +33,9 @@ begin
  begin perform public.confirm_cash_payment(lid); raise exception 'legacy'; exception when insufficient_privilege then null; end;
  begin perform public.confirm_cash_payment(early,180000); raise exception 'early'; exception when insufficient_privilege then null; end;
  perform set_config('request.jwt.claim.sub','${other}',true);
- begin begin perform public.confirm_cash_payment(lid,null); raise exception 'missing amount'; exception when sqlstate 'PT409' then null; end;
- perform public.confirm_cash_payment(lid,153387); raise exception 'outsider'; exception when insufficient_privilege then null; end;
+ begin perform public.confirm_cash_payment(lid,153387); raise exception 'outsider'; exception when insufficient_privilege then null; end;
  perform set_config('request.jwt.claim.sub','${customer}',true);
+ begin perform public.confirm_cash_payment(lid,null); raise exception 'missing amount'; exception when sqlstate 'PT409' then null; end;
  begin perform public.confirm_cash_payment(lid,153389); raise exception 'wrong amount'; exception when sqlstate 'PT409' then null; end;
  perform public.confirm_cash_payment(lid,153387);
  perform public.confirm_cash_payment(lid,153387);
