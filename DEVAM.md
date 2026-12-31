@@ -2,6 +2,10 @@
 
 30 Aralık 2026 · Yerel dal `recovery/nex-018-local` · [PR #23](https://github.com/ABMCOMPANY/ustateklif/pull/23) tabanı `c11456b6c974acba8c9dae73c751201bd515beaa`.
 
+## Güncel çalışma
+
+Güncel aday `nex/020-review` dalındadır. GitHub Actions çıktısındaki JSON satırı çalıştırılan Git sürümünü, Node sürümünü, migration sayısını ve son migration adını verir. Aşağıdaki sabit sayılar 30 Aralık kurtarma kaydına aittir. Finans senaryoları `qa/finance-fixture.sql` dosyasından üretilir.
+
 ## Başlatma
 
 Bu bilgisayarda TEST.cmd veritabanını bellekte sıfırdan kurar ve Edge testlerini çalıştırır. ONIZLE.cmd çalışırken [misafir önizlemesi](http://127.0.0.1:4178/) açılır. Kapatmak için terminalde Ctrl+C kullanın. Önizleme gerçek oturum, ödeme ve dosya servisine bağlanmaz. Gerçek bilgi girmeyin. Depodaki config.js mevcut Supabase yapılandırmasını içerir. Yerel deneme için kök klasörü doğrudan sunmayın.

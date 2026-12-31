@@ -1,3 +1,4 @@
+import {execFileSync} from 'node:child_process'
 import {PGlite} from '@electric-sql/pglite'
 import {checks} from './finance.mjs'
 import {readFileSync,readdirSync} from 'node:fs'
@@ -17,6 +18,10 @@ try{
    if(rows.length)throw Error('Unexpected journal or reconciliation rows after empty upgrade')
   }
  }
+ const revision=process.env.GITHUB_SHA||(process.env.NEX_ARCHIVE_SHA||(()=>{
+   try{return execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim()}catch{return 'source archive'}
+ })())
+ console.log(JSON.stringify({revision,node:process.version,migrations:files.length,last:files.at(-1)}))
  console.log('PASS migrations',files.length)
  await run('qa/users.sql')
  for(const test of readdirSync('tests').filter(x=>x.endsWith('.sql'))){

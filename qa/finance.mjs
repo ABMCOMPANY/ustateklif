@@ -2,17 +2,15 @@ import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 export const customer='2e687688-b840-4fc3-88fe-2ad8d206b716', expert='994f3165-3682-47a5-86a4-85cda75353b7'
 const other='2d79e6e0-0ce6-4fed-abf1-e156d2bd2a5b'
-const flow=readFileSync('tests/job_lifecycle_rollback.sql','utf8')
-const start=flow.indexOf('do $test$')
-const end=flow.indexOf("raise exception 'T10")
-assert(start>0&&end>start)
-export const setup=flow.slice(0,start)+`
-select public.set_listing_payment_choice(listing_id,'cash') from _s6_ids;
-select public.set_listing_payment_choice(listing_id,'cash') from _s6_ids;
-insert into public.promotions(code,title,discount_type,discount_value,status)
- values('F019TEST','Test','percent',12.35,'active');
-select public.apply_promotion_to_selected_listing('F019TEST',listing_id) from _s6_ids;
-`+flow.slice(start,flow.lastIndexOf('do $test$',end))
+const template=readFileSync('qa/finance-fixture.sql','utf8')
+export function financeFixture(index=0,withPartner=false){
+ assert(Number.isInteger(index)&&index>=0&&index<=99999999)
+ return template.replaceAll('{{prefix}}',String(index).padStart(8,'0'))
+  .replaceAll('{{promotion}}',index?'F019TEST'+index:'F019TEST')
+  .replaceAll('{{partner}}',withPartner?"(select id from public.partners where slug='nex019b')":"null")
+  .replaceAll('{{method}}',withPartner?'card':'cash')
+}
+export const setup=financeFixture()
 export const due=153387
 export const checks=setup+`
 do $check$

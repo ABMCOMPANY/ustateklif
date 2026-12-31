@@ -12,7 +12,7 @@ try{
  await page.route('**/*',async r=>{
    if(r.request().url()===base+'/app.js'){
      const res=await r.fetch()
-     return r.fulfill({response:res,body:(await res.text()).replace('let authEventNumber=0','window.authEvent=applyAuthEvent;let authEventNumber=0').replace('if(false&&location.protocol','window.testDraft={S,A,D,render,signListingPhotos,uploadExtension,paymentPlan,promoDiscount,blankDraft,persistListingDraft,readListingDraft,sb};if(false&&location.protocol')})
+     return r.fulfill({response:res,body:(await res.text()).replace('/* QA_AUTH_HOOK */','window.authEvent=applyAuthEvent;').replace('/* QA_APP_HOOK */','window.testDraft={S,A,D,render,signListingPhotos,uploadExtension,paymentPlan,promoDiscount,blankDraft,persistListingDraft,readListingDraft,sb};')})
    }
    return r.request().url().startsWith(base+'/')?r.continue():r.abort()
  })

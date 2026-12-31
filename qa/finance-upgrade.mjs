@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
 import {PGlite} from '@electric-sql/pglite'
-import {setup,customer,expert,due} from './finance.mjs'
+import {financeFixture,customer,expert,due} from './finance.mjs'
 
 const target='20261230001900_finance_integrity.sql'
 const dir='supabase/migrations/'
@@ -24,16 +24,7 @@ async function history(){
 
 async function seed(index,actors){
  // Each lifecycle has its own promotion and idempotency keys.
- let sql=setup.replaceAll('F019TEST','F019TEST'+index)
-              .replaceAll('00000000-0000-4000-',`0000000${index}-0000-4000-`)
- if(index===1){
-  // Use the second listing for a provider plan without contacting a provider.
-  sql=sql.replace('insert into public.listings(owner,', 'insert into public.listings(partner_id,owner,')
-         .replace(/values\s*\(\s*'2e687688-/, "values ((select id from public.partners where slug='nex019b'),'2e687688-")
-         .replace(/(select legacy_listing_id,[^;]*?)array\['cash'\]/i,"$1array['card']")
-         .replace("legacy_quote_id,'cash'","legacy_quote_id,'card'")
- }
- await db.exec(sql)
+ await db.exec(financeFixture(index,index===1))
  const [{listing_id:id}]=await rows('select listing_id from _s6_ids')
  for(const actor of actors){
   await db.exec(`select set_config('request.jwt.claim.sub','${actor}',true);

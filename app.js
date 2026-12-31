@@ -2553,6 +2553,7 @@ if(sb){
       },0);
     }
   }
+  /* QA_AUTH_HOOK */
   let authEventNumber=0;
   sb.auth.onAuthStateChange((ev,session)=>{
     const eventNumber=++authEventNumber;
@@ -2572,6 +2573,7 @@ if(sb){
     });
   });
 }else{render()}
+/* QA_APP_HOOK */
 if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
   window.addEventListener('load',async()=>{
     try{
