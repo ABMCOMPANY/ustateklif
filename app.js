@@ -604,11 +604,30 @@ async function signListingPhotos(rows,current){
   }
   return rows.filter(row=>urls.has(row.path)).map(row=>({...row,url:urls.get(row.path)}));
 }
-async function refresh(){
+// One request chain per session. A write during a read requires one trailing
+// read so callers never treat the pre-write snapshot as their final result.
+let refreshFlight=null;
+function refresh(){
   const current=sessionGuard(),me=uid();
-  if(!sb||!me)return false;
-  try{return await refreshSessionData(me,current)}
-  catch(e){if(current())throw e;return false}
+  if(!sb||!me)return Promise.resolve(false);
+  if(refreshFlight?.current()){
+    refreshFlight.again=true;
+    return refreshFlight.promise;
+  }
+  const flight={current,again:false};
+  refreshFlight=flight;
+  flight.promise=(async()=>{
+    let changed=false;
+    try{
+      do{
+        flight.again=false;
+        changed=await refreshSessionData(me,current)||changed;
+      }while(flight.again&&current());
+      return changed&&current();
+    }catch(e){if(current())throw e;return false}
+    finally{if(refreshFlight===flight)refreshFlight=null}
+  })();
+  return flight.promise;
 }
 async function refreshSessionData(me,current){
   const chk=r=>{if(r.error)throw r.error;return r.data||[]};
@@ -703,7 +722,7 @@ function kick(){
   const current=sessionGuard();
   clearTimeout(kickT);
   kickT=setTimeout(async()=>{
-    if(!current()||!S.user||S.busy||document.activeElement?.matches('[id^="appointment-date-"],[id^="appointment-time-"]'))return;
+    if(!current()||!S.user||S.busy||document.hidden||!navigator.onLine||document.activeElement?.matches('[id^="appointment-date-"],[id^="appointment-time-"]'))return;
     try{if(await refresh()&&current())render()}catch(e){if(current())console.error(e)}
   },400);
 }
@@ -999,7 +1018,7 @@ function vAuth(){
       <h1 data-label>E-postanı kontrol et</h1><p data-label>Hesabını kullanmadan önce e-posta adresini doğrulaman gerekiyor.</p>
     </section>`:`<button type="button" class="auth-close" data-a="backGuest" data-local-aria-label="" aria-label="Hizmetlere dön">×</button>
     <section class="auth-entry-hero">
-      <img src="hero-person.png" alt="">
+      <img decoding="async" src="hero-person.png" alt="">
       <h1>${up?uiText('Tamİşim’e katıl'):(document.documentElement.lang==='ar'?'أهلاً بعودتك، <span>مختصّك هنا.</span>':'Tekrar<br> hoş geldin, <span>uzmanın burada.</span>')}</h1>
       <p>${fromListing?(up?'Hesabını oluştur; hazırladığın ilana kaldığın yerden devam et.':'İlanını yayınlamak için giriş yap; kaldığın yerden devam et.'):uiText('İlanlarını, tekliflerini ve mesajlarını tek yerden yönet.')}</p>
     </section>`}
@@ -1157,7 +1176,7 @@ function vList(){
       ${pillMine(l)}<span aria-hidden="true">›</span></button>`;
   }).join('');
   return `<div class="home-shell customer-home client-landing">
-    <section class="client-welcome"><img src="hero-person.png" alt="">
+    <section class="client-welcome"><img decoding="async" src="hero-person.png" alt="">
       <h1>Hoş geldin,<br><em>uzmanın burada.</em></h1><p>İhtiyacını paylaş, gelen teklifleri karşılaştır.</p>
       <button class="welcome-action" data-a="newIlan"><span aria-hidden="true">＋</span> İlan Oluştur <span aria-hidden="true">→</span></button>
     </section>
@@ -1461,7 +1480,7 @@ function vActiveJob(){
   const payment=choice?paymentPlan(l,q,choice,customer?'customer':'pro'):customer?paymentChoicePanel(l,q):'';
   return `<section class="active-job">
     <header class="job-bar"><button type="button" data-a="back" aria-label="Geri dön">←</button><h1 data-label>Aktif işim</h1></header>
-    <div class="job-cover">${cover?`<img src="${esc(cover.url)}" alt="İlana eklenen iş fotoğrafı">`:''}<span>${esc(status)}</span></div>
+    <div class="job-cover">${cover?`<img loading="lazy" decoding="async" src="${esc(cover.url)}" alt="İlana eklenen iş fotoğrafı">`:''}<span>${esc(status)}</span></div>
     <div class="job-main">
       <header class="job-title"><h2>${esc(title)}</h2><p>${esc(locText(l))}</p></header>
       ${flow?`<div class="workflow-steps job-progress" aria-label="İş ilerlemesi">${flow.steps}</div>`:''}
@@ -2499,7 +2518,7 @@ window.addEventListener('online',()=>{syncOnlineBanner();if(S.user)kick()});
 window.addEventListener('offline',syncOnlineBanner);
 syncOnlineBanner();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)kick()});
-setInterval(()=>{if(!document.hidden&&S.user)kick()},30000);
+setInterval(()=>{if(!document.hidden&&navigator.onLine&&S.user&&!refreshFlight)kick()},30000);
 
 /* ---------- başlangıç ---------- */
 if(sb){
