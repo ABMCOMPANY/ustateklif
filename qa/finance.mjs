@@ -30,6 +30,9 @@ begin
  or has_schema_privilege('authenticated','finance_internal','usage')
  then raise exception 'ACL'; end if;
  set local role authenticated;
+ insert into public.support_requests(user_id,subject,message,appointment_listing_id,appointment_revision,appointment_issue)
+ select auth.uid(),'Appointment','Synthetic case',lid,revision,'reschedule' from public.listing_appointments where listing_id=lid;
+ if not found then raise exception 'Missing appointment'; end if;
  begin perform public.confirm_cash_payment(lid); raise exception 'legacy'; exception when insufficient_privilege then null; end;
  begin perform public.confirm_cash_payment(early,180000); raise exception 'early'; exception when insufficient_privilege then null; end;
  perform set_config('request.jwt.claim.sub','${other}',true);

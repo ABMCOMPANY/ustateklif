@@ -869,6 +869,7 @@ function appointmentSlot(a,label){
       <p class="appointment-zone">${format({weekday:'long'})} · <strong>${format({timeStyle:'short'})}</strong> (Türkiye saati)</p></div>
   </div>`;
 }
+const appointmentIssues={cancel:'İptal talebi',reschedule:'Saat değişikliği',no_show:'Randevuya gelinmedi',dispute:'İşle ilgili uyuşmazlık'};
 function appointmentCard(l,standalone=false){
   const a=D.appointments[l.id],q=chosenQ(l),isCustomer=l.owner===uid(),isPro=!!(q&&q.pro===uid());
   if(l.status!=='chosen'||!q||(!isCustomer&&!isPro))return '';
@@ -879,7 +880,11 @@ function appointmentCard(l,standalone=false){
       :'<div class="appointment-section"><h4>Müşterinin önerisi bekleniyor</h4><p>Tarih ve saat önerildiğinde buradan yanıtlayabilirsin.</p></div>';
   }else if(a.status==='confirmed'){
     badge='Kesinleşti';kind='confirmed';
-    body=appointmentSlot(a,'Kesinleşen randevu');
+    body=appointmentSlot(a,'Kesinleşen randevu')+`<details class="appointment-alternative">
+      <summary>Randevu için destek al</summary>
+      <p>Destek talebi randevuyu değiştirmez veya iptal etmez.</p>
+      ${Object.entries(appointmentIssues).map(([kind,title])=>`<button type="button" class="btn ghost sm" data-a="appointmentSupport" data-v="${l.id}|${a.revision}|${kind}">${title}</button>`).join('')}
+    </details>`;
   }else if(a.status==='awaiting_expert'||a.status==='awaiting_customer'){
     const waitingExpert=a.status==='awaiting_expert',canRespond=waitingExpert?isPro:isCustomer;
     kind='waiting';badge=canRespond?'Yanıtın bekleniyor':(waitingExpert?'Uzman yanıtlayacak':'Müşteri yanıtlayacak');
@@ -1023,10 +1028,11 @@ function vAuth(){
   </div>`;
 }
 function vSupport(){
-  const rows=(S.supportRequests||[]).map(x=>`<article class="support-item"><div class="qhead"><div><h3>${esc(x.subject)}</h3><p class="muted small">${esc({general:'Genel',payment:'Ödeme',account:'Hesap',safety:'Güvenlik',technical:'Teknik',partner:'Partner'}[x.category]||x.category)} · ${ago(x.created_at)}</p></div><span class="pill ${x.status==='resolved'||x.status==='closed'?'good':x.status==='in_progress'?'amber':''}">${x.status==='open'?'Açık':x.status==='in_progress'?'İnceleniyor':x.status==='resolved'?'Çözüldü':'Kapalı'}</span></div><p class="qnote">${esc(x.message)}</p>${x.admin_response?`<div class="support-reply"><b>Tamİşim yanıtı</b><p>${esc(x.admin_response)}</p></div>`:''}</article>`).join('');
+  const rows=(S.supportRequests||[]).map(x=>`<article class="support-item"><div class="qhead"><div><h3>${esc(x.subject)}</h3>${x.appointment_listing_id?`<small>İş #${esc(x.appointment_listing_id)} · ${esc(appointmentIssues[x.appointment_issue])}</small>`:''}<p class="muted small">${esc({general:'Genel',payment:'Ödeme',account:'Hesap',safety:'Güvenlik',technical:'Teknik',partner:'Partner'}[x.category]||x.category)} · ${ago(x.created_at)}</p></div><span class="pill ${x.status==='resolved'||x.status==='closed'?'good':x.status==='in_progress'?'amber':''}">${x.status==='open'?'Açık':x.status==='in_progress'?'İnceleniyor':x.status==='resolved'?'Çözüldü':'Kapalı'}</span></div><p class="qnote">${esc(x.message)}</p>${x.admin_response?`<div class="support-reply"><b>Tamİşim yanıtı</b><p>${esc(x.admin_response)}</p></div>`:''}</article>`).join('');
   return `<div class="service-page support-page"><button class="page-back" data-a="closeSupport">← Hesabıma dön</button>
   <div class="pagehead"><div><span class="eyebrow">Yardım</span><h1>Destek merkezi</h1><p class="lede">Teknik sorun, hesap, ödeme veya güvenlik konularını buradan iletebilirsin.</p></div><button class="btn ghost sm" data-a="supportRefresh">Yenile</button></div>
   <section class="legal-card support-form"><h2>Yeni destek talebi</h2>
+    ${S.supportDraft.context?`<p>İş #${esc(S.supportDraft.context.appointment_listing_id)} · Randevu, destek talebiyle değişmez. <button class="link" data-a="clearSupportContext">Vazgeç</button></p>`:''}
     <label class="lb" for="sup-category">Konu</label><select class="in" id="sup-category"><option value="general">Genel</option><option value="technical">Teknik sorun</option><option value="account">Hesap</option><option value="payment">Ödeme</option><option value="safety">Güvenlik / şikâyet</option><option value="partner">Kurumsal partner</option></select>
     <label class="lb" for="sup-subject">Başlık</label><input class="in" id="sup-subject" maxlength="120" placeholder="Sorunu kısaca yaz" value="${esc(S.supportDraft.subject)}">
     <label class="lb" for="sup-message">Açıklama</label><textarea class="in" id="sup-message" maxlength="2000" placeholder="Ne olduğunu ve mümkünse hangi ekranda olduğunu anlat...">${esc(S.supportDraft.message)}</textarea>
@@ -1570,7 +1576,7 @@ function vAdmin(){
   const payCommission=Number(payStats.commission||0);
   const payPending=Number(payStats.pending||0);
   const payRows=payments.map(x=>{const cu=a.profiles[x.customer_id]||{},pr=a.profiles[x.pro_id]||{},at=latestAttempt[x.id];return `<article class="quote payment-admin"><div class="qhead"><div><h3>İş #${x.listing_id}</h3><p class="muted small">${esc(cu.name||'Müşteri')} → ${esc(pr.name||'Uzman')} · ${ago(x.created_at)}</p></div><span class="pill ${x.status==='paid'?'good':x.status==='failed'?'amber':''}">${esc(PAYMENT_STATUS[x.status]||x.status)}</span></div><div class="payment-admin-grid"><span>Net tutar <b>${x.payable_amount==null?'—':tl(x.payable_amount)}</b></span><span>Kart/online <b>${tl(x.provider_amount||0)}</b></span><span>Nakit <b>${tl(x.cash_amount||0)}</b></span><span>Komisyon <b>${tl(x.platform_commission_amount||0)}</b></span></div><p class="muted small">${esc(PAYMENTS[x.method]&&PAYMENTS[x.method].label||x.method)}${x.provider?' · '+esc(x.provider):''}</p>${at?`<div class="attempt-note"><span>Son ödeme denemesi</span><b>${esc(at.status)}</b><small>${ago(at.created_at)}${at.error_message?' · '+esc(at.error_message):''}</small></div>`:''}</article>`}).join('');
-  const supportRows=(a.support||[]).map(x=>{const p=a.profiles[x.user_id]||{};return `<article class="quote support-admin"><div class="qhead"><div><h3>${esc(x.subject)}</h3><p class="muted small">${esc(p.name||'Kullanıcı')} · ${ago(x.created_at)}</p></div><span class="pill ${x.status==='resolved'||x.status==='closed'?'good':x.status==='in_progress'?'amber':''}">${x.status}</span></div><p class="qnote">${esc(x.message)}</p>${x.admin_response?`<p class="muted small">Yanıt: ${esc(x.admin_response)}</p>`:''}<div class="foot">${x.status==='open'?'<button class="btn ghost sm" data-a="adminSupport" data-v="'+x.id+'|in_progress">İşleme al</button>':''}${!['resolved','closed'].includes(x.status)?'<button class="btn ghost sm" data-a="adminSupport" data-v="'+x.id+'|resolved">Yanıtla & çöz</button>':''}</div></article>`}).join('');
+  const supportRows=(a.support||[]).map(x=>{const p=a.profiles[x.user_id]||{};return `<article class="quote support-admin"><div class="qhead"><div><h3>${esc(x.subject)}</h3>${x.appointment_listing_id?`<small>İş #${esc(x.appointment_listing_id)} · ${esc(appointmentIssues[x.appointment_issue])}</small>`:''}<p class="muted small">${esc(p.name||'Kullanıcı')} · ${ago(x.created_at)}</p></div><span class="pill ${x.status==='resolved'||x.status==='closed'?'good':x.status==='in_progress'?'amber':''}">${x.status}</span></div><p class="qnote">${esc(x.message)}</p>${x.admin_response?`<p class="muted small">Yanıt: ${esc(x.admin_response)}</p>`:''}<div class="foot">${x.status==='open'?'<button class="btn ghost sm" data-a="adminSupport" data-v="'+x.id+'|in_progress">İşleme al</button>':''}${!['resolved','closed'].includes(x.status)?'<button class="btn ghost sm" data-a="adminSupport" data-v="'+x.id+'|resolved">Yanıtla & çöz</button>':''}</div></article>`}).join('');
   const deletionRows=(a.deletions||[]).map(x=>{const p=a.profiles[x.user_id]||{};return `<article class="quote deletion-admin"><div class="qhead"><div><h3>${esc(p.name||'Kullanıcı')}</h3><p class="muted small">${ago(x.created_at)} · ${esc(x.status)}</p></div><span class="pill ${x.status==='completed'?'good':x.status==='pending'?'amber':''}">${x.status==='pending'?'Bekliyor':x.status==='processing'?'İşleniyor':x.status==='completed'?'Tamamlandı':'Reddedildi'}</span></div>${x.reason?`<p class="qnote">${esc(x.reason)}</p>`:''}${x.admin_note?`<p class="muted small">Not: ${esc(x.admin_note)}</p>`:''}<div class="foot">${x.status==='pending'?'<button class="btn ghost sm" data-a="adminDeletion" data-v="'+x.id+'|processing">İşleme al</button>':''}${x.status!=='completed'?'<button class="btn ghost sm" data-a="adminDeletion" data-v="'+x.id+'|completed">Tamamlandı</button>':''}${x.status==='pending'?'<button class="btn ghost sm" data-a="adminDeletion" data-v="'+x.id+'|rejected">Reddet</button>':''}</div></article>`}).join('');
   const accounts=Object.values(a.profiles||{}).map(p=>{
     const name=p.name||'Kullanıcı';
@@ -1697,6 +1703,7 @@ function render(){
   else if(S.role==='musteri')h=S.view==='new'?vNew():S.view==='detail'?vDetail():(S.view==='activejob'||S.view==='appointment')?vActiveJob():vList();
   else h=S.quoteFor?vQuote():(S.view==='prodetail'||S.view==='appointment')?vActiveJob():vUsta();
   $('#app').innerHTML=h;
+  if($('#sup-category'))$('#sup-category').value=S.supportDraft.category;
   const expertFilters=$('.expert-filter-row');
   if(expertFilters&&filterScroll!=null)expertFilters.scrollLeft=filterScroll;
   document.body.classList.toggle('home-shell-active',!!document.querySelector('#app > .home-shell'));
@@ -1742,6 +1749,15 @@ const A={
   closeExperts(){S.page='main';S.menuOpen=false},
   expertFilter(v){S.expertFilter=KAT[v]?v:'hepsi'},
   showAuth(){S.guestAuth=true;S.pendingAction=null;S.authErr='';S.authInfo='';S.confirmationEmail=''},
+  async appointmentSupport(v){
+    const [listing,revision,issue]=v.split('|'),a=D.appointments[listing];
+    if(!a||a.status!=='confirmed'||String(a.revision)!==revision||!Object.hasOwn(appointmentIssues,issue))return;
+    if((S.supportDraft.subject||S.supportDraft.message)&&!confirm('Mevcut destek taslağı değiştirilsin mi?'))return;
+    S.supportDraft={category:'general',subject:appointmentIssues[issue],message:'',
+      context:{appointment_listing_id:listing,appointment_revision:revision,appointment_issue:issue}};
+    await A.support();
+  },
+  clearSupportContext(){S.supportDraft={category:'general',subject:'',message:''}},
   async support(){const current=sessionGuard();S.menuOpen=false;await A.supportRefresh();if(current())S.page='support'},
   closeSupport(){S.page='account'},
   async supportRefresh(){
@@ -1755,7 +1771,9 @@ const A={
     const d=S.supportDraft,subject=String(d.subject||'').trim(),message=String(d.message||'').trim();
     if(subject.length<3){toast('Başlık en az 3 karakter olmalı.');return}
     if(message.length<10){toast('Açıklama en az 10 karakter olmalı.');return}
-    const r=await sb.from('support_requests').insert({user_id:uid(),category:d.category,subject:subject.slice(0,120),message:message.slice(0,2000)});
+    const r=await sb.from('support_requests').insert({user_id:uid(),category:d.category,subject:subject.slice(0,120),message:message.slice(0,2000),...d.context});
+    if(!current())return;
+    if(r.error?.code==='23505'&&d.context){toast('Bu randevu için aynı türde açık bir talebin var.');return}
     if(r.error)throw r.error;
     if(!current())return;
     S.supportDraft={category:'general',subject:'',message:''};await A.supportRefresh();toast('Destek talebin alındı.');
