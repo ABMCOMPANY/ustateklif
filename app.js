@@ -223,7 +223,7 @@ function resetAccountState(){
   appointmentFeedback=null;
   Object.assign(S,{
     supportDraft:{category:'general',subject:'',message:''},supportRequests:[],
-    admin:null,partnerJobs:[],partnerDash:null,expertDraft:null,expertEditing:false,
+    phonePending:null,admin:null,partnerJobs:[],partnerDash:null,expertDraft:null,expertEditing:false,
     reviewDrafts:{},reviewRequestIds:{},preDrafts:{},preRequestIds:{},preThread:null,
     appointmentDrafts:{},workflowRequestIds:{},messageRetry:null,conversationFeedback:null,
     payPick:{},promoApplied:{},menuOpen:false,sel:null,recovery:false,page:'main',
@@ -1082,6 +1082,18 @@ function accountDraft(){
     city:p.service_city||'',districts:(p.service_districts||[]).join(', ')
   };
 }
+function phoneVerification(profile){
+  if(profile.phone_verified)return '<p class="verify-status done" data-label>Telefon doğrulandı</p>';
+  if(window.USTATEKLIF_CONFIG?.PHONE_VERIFICATION_ENABLED!==true)return '<p class="muted" data-label>Telefon doğrulama hizmeti şu anda kapalı.</p>';
+  return S.phonePending
+   ?`<div class="field"><label for="phone-code" data-label>SMS doğrulama kodu</label>
+      <input id="phone-code" class="in" dir="ltr" inputmode="numeric" autocomplete="one-time-code" maxlength="12">
+      <button class="btn" data-a="verifyPhone" data-label>Kodu doğrula</button>
+      <button class="link" data-a="cancelPhone" data-label>Vazgeç</button></div>`
+   :`<div class="field"><label for="phone-number" data-label>Ülke koduyla telefon numarası</label>
+      <input id="phone-number" class="in" type="tel" dir="ltr" autocomplete="tel" maxlength="22" placeholder="+90…">
+      <button class="btn" data-a="requestPhone" data-label>SMS kodu gönder</button></div>`;
+}
 function vAccount(){
   S.acct??=accountDraft();
   const p=S.profile||{}, name=p.name||'Profilim';
@@ -1131,6 +1143,7 @@ function vAccount(){
       <div class="account-section-head"><h2>Güven & doğrulama</h2><b class="verify-count">${verCount}/3</b></div>
       <progress class="verification-progress" value="${verCount}" max="3" aria-label="Tamamlanan doğrulamalar"></progress>
       <div class="verify-status-list">${verRows}</div>
+      ${phoneVerification(p)}
 
       <details class="verify-details">
         <summary><span><b>Belge gönder</b><small>Kimlik veya mesleki belgeni güvenli biçimde yükle</small></span><i>＋</i></summary>
@@ -1759,14 +1772,14 @@ function render(){
     const nb=(D.notifications||[]).filter(n=>!n.read_at).length,b=$('#notifbadge');if(b){b.hidden=!nb;b.textContent=nb>99?'99+':String(nb)}
   }
   interfaceLanguage.apply();
-  if(id){const n=document.getElementById(id);if(n){if(val!==undefined&&n.tagName!=='BUTTON'&&!id.startsWith('pre-message-'))n.value=val;n.focus({preventScroll:true});try{if(ss!=null)n.setSelectionRange(ss,ss)}catch(e){}}}
+  if(id){const n=document.getElementById(id);if(n){if(val!==undefined&&id!=='phone-code'&&n.tagName!=='BUTTON'&&!id.startsWith('pre-message-'))n.value=val;n.focus({preventScroll:true});try{if(ss!=null)n.setSelectionRange(ss,ss)}catch(e){}}}
   document.querySelectorAll('.conversation-log').forEach(log=>{log.scrollTop=log.scrollHeight});
   upd();
   syncNavigationHistory();
 }
 
 /* ---------- eylemler ---------- */
-const NET=new Set(['experts','expertCategory','saveExpertProfile','sendSupport','supportRefresh','savePartnerCategories','adminSupport','adminDeletion','requestDeletion','startCardPayment','applySelectedPromo','savePayment','proposeAppointment','acceptAppointment','advanceWorkflow','submitReview','sendPreMessage','partnerPanel','partnerRefresh','authGo','forgotPass','setNewPass','saveAcct','logout','createNext','publish','pick','send','sendQuote','reportUser','blockUser','syncVerify','admin','adminRefresh','adminReport','adminIdentity','adminSuspend']);
+const NET=new Set(['experts','expertCategory','saveExpertProfile','sendSupport','supportRefresh','savePartnerCategories','adminSupport','adminDeletion','requestDeletion','startCardPayment','applySelectedPromo','savePayment','proposeAppointment','acceptAppointment','advanceWorkflow','submitReview','sendPreMessage','partnerPanel','partnerRefresh','authGo','forgotPass','setNewPass','saveAcct','logout','createNext','publish','pick','send','sendQuote','reportUser','blockUser','syncVerify','requestPhone','verifyPhone','admin','adminRefresh','adminReport','adminIdentity','adminSuspend']);
 const KEEP=new Set(['menuToggle','menuClose','expertFilter','toggleExpertCategory','pickKat','toggleSorun','choosePay','togglePayment','zaman','sort','filter','pick','send','sendPreMessage','openPreThread','setReviewRating','tab']);
 const A={
   menuToggle(){S.menuOpen=!S.menuOpen},
@@ -1907,6 +1920,34 @@ const A={
   async adminReport(v){const [id,status]=String(v).split('|');const r=await sb.from('reports').update({status}).eq('id',id);if(r.error)throw r.error;await loadAdmin();toast('Şikâyet durumu güncellendi.');},
   async adminIdentity(v){const [id,x]=String(v).split('|');const r=await sb.rpc('admin_set_identity',{p_user_id:id,p_verified:x==='1'});if(r.error)throw r.error;await loadAdmin();await refresh();toast('Kimlik doğrulama durumu güncellendi.');},
   async adminSuspend(v){const [id,status]=String(v).split('|');if(status==='suspended'&&!confirm('Bu hesabı askıya almak istiyor musun?'))return;const r=await sb.rpc('admin_set_account_status',{p_user_id:id,p_status:status});if(r.error)throw r.error;await loadAdmin();await refresh();toast(status==='suspended'?'Hesap askıya alındı.':'Hesap yeniden açıldı.');},
+  cancelPhone(){S.phonePending=null},
+  async requestPhone(){
+    if(!S.user||S.profile?.phone_verified||window.USTATEKLIF_CONFIG?.PHONE_VERIFICATION_ENABLED!==true)return;
+    const phone=($('#phone-number')?.value||'').replace(/[ ()-]/g,'');
+    if(!/^\+[1-9]\d{6,14}$/.test(phone)){toast('Numarayı ülke koduyla yaz.');return}
+    const current=sessionGuard();
+    const {data,error}=await sb.auth.getUser();
+    if(!current())return;
+    if(error||data?.user?.id!==uid()||data.user.phone){
+      toast('Telefon bilgilerini değiştirmek için destek ekibiyle iletişime geç.');return
+    }
+    const sent=await sb.auth.updateUser({phone});
+    if(!current())return;
+    if(sent.error){toast('SMS gönderilemedi. Daha sonra tekrar dene.');return}
+    S.phonePending=phone;
+  },
+  async verifyPhone(){
+    const phone=S.phonePending;
+    if(!S.user||!phone||window.USTATEKLIF_CONFIG?.PHONE_VERIFICATION_ENABLED!==true)return;
+    const token=$('#phone-code')?.value.trim()||'';
+    if(!/^\d{4,12}$/.test(token)){toast('SMS kodunu kontrol et.');return}
+    const current=sessionGuard();
+    const {data,error}=await sb.auth.verifyOtp({phone,token,type:'phone_change'});
+    if(!current())return;
+    if(error||data?.user?.id!==uid()){toast('SMS kodu doğrulanamadı.');return}
+    S.phonePending=null;
+    await A.syncVerify();
+  },
   async syncVerify(){const r=await sb.rpc('sync_my_verification');if(r.error)throw r.error;await refresh();toast('Doğrulama durumu yenilendi.');},
   async submitVerification(){
     const type=(document.getElementById('ver-type')||{}).value||'identity';

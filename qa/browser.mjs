@@ -163,6 +163,21 @@ try{
    const empty=new Proxy({},{get:(_,key)=>key==='then'?(ok,fail)=>Promise.resolve({data:[],error:null}).then(ok,fail):()=>empty})
    sb.rpc=async()=>({data:[]})
    sb.channel=()=>empty
+   const config=window.USTATEKLIF_CONFIG
+   config.PHONE_VERIFICATION_ENABLED=true
+   S.page='account'
+   window.testDraft.render()
+   sb.auth.getUser=async()=>({data:{user:S.user}})
+   sb.auth.updateUser=async()=>({data:{user:S.user}})
+   sb.auth.verifyOtp=async()=>({error:{message:'expired'}})
+   document.querySelector('#phone-number').value='+12025550100'
+   await A.requestPhone()
+   window.testDraft.render()
+   document.querySelector('#phone-code').value='123456'
+   await A.verifyPhone()
+   if(!S.phonePending||S.profile?.phone_verified)throw Error('Phone verification bypass')
+   A.cancelPhone()
+   config.PHONE_VERIFICATION_ENABLED=false
    let pools=0
    sb.rpc=async name=>{if(name==='expert_job_pool')pools++;return {data:[]}}
    sb.from=()=>empty

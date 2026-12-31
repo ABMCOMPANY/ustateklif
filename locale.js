@@ -2,6 +2,15 @@ const interfaceLanguage=(()=>{
   let lang='tr';
   try{if(localStorage.getItem('tamisim.language')==='ar')lang='ar'}catch{}
   const labels={
+  "Telefon doğrulandı":"تم تأكيد الهاتف",
+  "Telefon doğrulama hizmeti şu anda kapalı.":"خدمة تأكيد الهاتف غير متاحة حالياً.",
+  "SMS doğrulama kodu":"رمز التحقق عبر الرسائل القصيرة",
+  "Kodu doğrula":"تأكيد الرمز","Vazgeç":"إلغاء",
+  "Ülke koduyla telefon numarası":"رقم الهاتف مع رمز الدولة",
+  "SMS kodu gönder":"إرسال رمز التحقق",
+  "Numarayı ülke koduyla yaz.":"أدخل الرقم مع رمز الدولة.",
+  "SMS kodunu kontrol et.":"تحقق من الرمز.",
+  "SMS kodu doğrulanamadı.":"تعذّر تأكيد الرمز.",
   "İçeriğe geç":"انتقل إلى المحتوى",
   "Yeni sürüm hazır. Yenilemeden önce çalışmanı kaydet.":"إصدار جديد متوفر. احفظ عملك قبل التحديث.",
   "İlan vermek ücretsiz. Gelen teklifleri karşılaştır, sana uygun uzmanı seç.":"النشر مجاني. قارن العروض واختر المختص الأنسب.",
