@@ -95,6 +95,26 @@ try{
    return ok&&!view().includes('data-a="confirmCash"')
  })
  assert.ok(finance)
+ const quoteResult=await page.evaluate(async()=>{
+   const {S,A,sb}=window.testDraft
+   const calls=[]
+   sb.rpc=async()=>({data:null})
+   let code='PGRST204'
+   sb.from=()=>({insert:async data=>{calls.push(data);return {error:{code,message:'payment_methods'}}}})
+   A.quote('45')
+   S.q.fiyat='1700'
+   S.q.payments=['cash']
+   await A.sendQuote()
+   const first=S.q.error
+   code='23505'
+   await A.sendQuote()
+   const second=S.q.error
+   A.cancelQuote()
+   return [calls.length,calls.every(x=>x.payment_methods?.[0]==='cash'),first,second]
+ })
+ assert.deepEqual(quoteResult.slice(0,2),[2,true])
+ assert.match(quoteResult[2],/gönderilmedi/)
+ assert.match(quoteResult[3],/zaten teklif/)
  console.log('PASS finance UI',width)
  await page.evaluate(()=>{
    const {S,render}=window.testDraft

@@ -582,7 +582,7 @@ function authMsg(e){
 const authRedirectUrl=()=>location.origin+location.pathname;
 function errMsg(e){
   const m=(e&&e.message||'').toLowerCase();
-  if(e&&e.code==='23505')return 'Bu ilana zaten teklif verdin.';
+  if(e?.code==='23505')return 'Bu kayıt zaten var. Sayfayı yenileyip kontrol et.';
   if(m.includes('fetch')||m.includes('network'))return 'Bağlantı yok gibi görünüyor. İnternetini kontrol et.';
   if(m.includes('row-level security')||m.includes('permission'))return 'Bu işlem için yetkin yok.';
   return 'Bir sorun oluştu. Tekrar dene.';
@@ -2238,6 +2238,7 @@ const A={
     draft.paymentError='';draft.error='';
   },
   async sendQuote(){
+    const current=sessionGuard();
     const draft=S.q,listingId=S.quoteFor;
     if(!listingId||!draft||draft.sending)return;
     const price=quotePrice(draft.fiyat);
@@ -2251,20 +2252,24 @@ const A={
     upd();
     try{
       const access=await sb.rpc('quote_eligibility',{p_listing_id:listingId});
+      if(!current())return;
       if(access.error){draft.error='Teklif yetkin doğrulanamadı. Tekrar dene.';return}
       if(access.data){draft.error=access.data;return}
-      let r=await sb.from('quotes').insert(payload);
-      if(r.error&&(/payment_methods|deposit_percent|schema cache|column/i.test(r.error.message||''))){
-        const {listing_id,pro,price,eta,note,payment_methods,deposit_percent}=payload;
-        const pay='Ödeme: '+paymentLabels(payment_methods).join(' / ')+(payment_methods.includes('deposit_cash')?' (%'+deposit_percent+' ön ödeme)':'');
-        r=await sb.from('quotes').insert({listing_id,pro,price,eta,note:(note?note+'\n\n':'')+pay});
+      const r=await sb.from('quotes').insert(payload);
+      if(!current())return;
+      if(r.error){
+        if(r.error.code==='23505')draft.error='Bu ilana zaten teklif verdin. Tekliflerini kontrol et.';
+        else if(['PGRST204','42703'].includes(r.error.code)||/payment_methods|deposit_percent|schema cache/i.test(r.error.message||'')){
+          draft.error='Ödeme koşulları kaydedilemedi. Teklif gönderilmedi. Sayfayı yenile.';
+        }else draft.error=errMsg(r.error);
+        return;
       }
-      if(r.error){draft.error=errMsg(r.error);return}
       if(S.quoteDrafts.get(listingId)===draft)S.quoteDrafts.delete(listingId);
       if(S.q===draft&&S.quoteFor===listingId){S.quoteFor=null;S.q=null}
       toast('Teklifin gönderildi. Ödeme seçeneklerin müşteriye gösterilecek.');
       await refresh();
     }catch(error){
+      if(!current())return;
       draft.error=errMsg(error);
       if(S.q!==draft)toast(draft.error);
     }finally{
