@@ -5,14 +5,14 @@ const browser=await chromium.launch({channel:'msedge',headless:true})
 try{
  await new Promise(r=>server.listen(0,'127.0.0.1',r))
  const base='http://127.0.0.1:'+server.address().port
- for(const width of [390,1280]){
+ for(const width of [360,390,1280]){
  const page=await browser.newPage({viewport:{width,height:844}})
  const errors=[]
  page.on('pageerror',e=>errors.push(e.message))
  await page.route('**/*',async r=>{
-   if(r.request().url()===base+'/'){
+   if(r.request().url()===base+'/app.js'){
      const res=await r.fetch()
-     return r.fulfill({response:res,body:(await res.text()).replace('if(false&&location.protocol','window.testDraft={S,A,D,paymentPlan,promoDiscount,blankDraft,persistListingDraft,readListingDraft,sb};if(false&&location.protocol')})
+     return r.fulfill({response:res,body:(await res.text()).replace('if(false&&location.protocol','window.testDraft={S,A,D,render,uploadExtension,paymentPlan,promoDiscount,blankDraft,persistListingDraft,readListingDraft,sb};if(false&&location.protocol')})
    }
    return r.request().url().startsWith(base+'/')?r.continue():r.abort()
  })
@@ -41,6 +41,13 @@ try{
  assert.ok(check)
  assert.deepEqual(errors,[])
  console.log('PASS guest, draft restore and publish retry',width)
+ assert.ok(await page.evaluate(async()=>{
+   const {uploadExtension}=window.testDraft
+   const png=await new Promise(resolve=>document.createElement('canvas').toBlob(resolve))
+   const file=new File([png],'test.txt',{type:'image/png'})
+   return await uploadExtension(file)==='png'&&
+     !await uploadExtension(new File(['invalid'],'x.jpg',{type:'image/jpeg'}))
+ }))
  const finance=await page.evaluate(async()=>{
    const {D,A,paymentPlan,promoDiscount,sb}=window.testDraft
    const job={id:7,status:'chosen'},q={price:1750}
@@ -64,6 +71,18 @@ try{
  })
  assert.ok(finance)
  console.log('PASS finance UI',width)
+ await page.evaluate(()=>{
+   const {S,render}=window.testDraft
+   S.menuOpen=true
+   S.page='main'
+   S.view='list'
+   render()
+ })
+ assert.ok(await page.locator('#quick-menu').isVisible())
+ await page.keyboard.press('Escape')
+ await page.locator('#quick-menu').waitFor({state:'hidden',timeout:2000})
+ assert.ok(await page.evaluate(()=>document.activeElement.id==='menubtn'))
+ assert.deepEqual(errors,[])
  await page.close()
  }
 }finally{server.close();await browser.close()}

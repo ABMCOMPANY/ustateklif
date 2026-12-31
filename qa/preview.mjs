@@ -4,10 +4,17 @@ import {pathToFileURL} from 'node:url'
 export const server=createServer((req,res)=>{
  const path=req.url.split('?')[0]
  res.setHeader('Cache-Control','no-store')
- res.setHeader('Content-Security-Policy',"default-src 'self'; connect-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'none'; form-action 'none'")
+ res.setHeader('Content-Security-Policy',"default-src 'self'; connect-src 'none'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'none'; form-action 'none'")
+ res.setHeader('X-Content-Type-Options','nosniff')
+ res.setHeader('Referrer-Policy','no-referrer')
+ res.setHeader('X-Frame-Options','DENY')
+ if(path==='/app.js'){
+ res.setHeader('Content-Type','application/javascript')
+ return res.end(readFileSync('app.js','utf8').replace("if('serviceWorker' in navigator","if(false"))
+ }
  if(path==='/'||path==='/index.html'){
  res.setHeader('Content-Type','text/html;charset=UTF-8')
- return res.end(readFileSync('index.html','utf8').replace(/<script src="https:[^"]+supabase.min.js"><\/script>/,'').replace("if('serviceWorker' in navigator","if(false").replace('<body>','<body><div style="background:#ffe2b2;text-align:center;padding:6px;color:#152535;font:14px system-ui">Yerel önizleme · Misafir modu · Gerçek bilgi girmeyin</div>'))
+ return res.end(readFileSync('index.html','utf8').replace(/<script src="vendor[/]supabase.js"[^>]*><[/]script>/,'').replace('<body>','<body><div style="background:#ffe2b2;text-align:center;padding:6px;color:#152535;font:14px system-ui">Yerel önizleme · Misafir modu · Gerçek bilgi girmeyin</div>'))
  }
  if(path==='/config.js'){
  res.setHeader('Content-Type','application/javascript')

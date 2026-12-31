@@ -1,15 +1,12 @@
 // Yalnız statik uygulama kabuğu önbelleğe alınır; kullanıcı/API cevapları alınmaz.
-const CACHE = 'tamisim-static-recovery-018';
+const CACHE = 'tamisim-static-v120';
 const ROOT_URL = self.registration.scope;
 const HTML_URL = new URL('./index.html', ROOT_URL).href;
 const SHELL = [
-  './config.js', './turkiye-locations.js',
+  './app.js', './vendor/supabase.js', './config.js', './turkiye-locations.js',
   './manifest.webmanifest', './icon-192.png', './icon-512.png', './hero-person.png',
 ];
 const SHELL_URLS = new Set(SHELL.map((path) => new URL(path, self.registration.scope).href));
-// index.html'deki sabit sürümlü tarayıcı betiği. Supabase API URL'leri dahil değildir.
-const SDK_URL = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';
-
 // İki giriş adresi tek bir anonim, statik HTML kopyasını paylaşır.
 function fetchHtml() {
   return fetch(HTML_URL, { mode: 'same-origin', credentials: 'omit', redirect: 'error', cache: 'no-store' });
@@ -25,7 +22,7 @@ function isPublicHtml(res) {
 
 self.addEventListener('install', (e) => {
   const assets = [...SHELL_URLS].map((url) =>
-    new Request(url, { cache: 'reload', credentials: 'omit', redirect: 'error' })
+    new Request(url, { integrity: url.endsWith('/vendor/supabase.js') ? 'sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p' : '', cache: 'reload', credentials: 'omit', redirect: 'error' })
   );
   e.waitUntil((async () => {
     const html = await fetchHtml();
@@ -40,30 +37,10 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => /^tamisim-static-v\d+$/.test(k) && k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => /^tamisim-static-(?:v|recovery-)\d+$/.test(k) && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
-
-async function loadSdk(req) {
-  try {
-    const cache = await caches.open(CACHE);
-    const cached = await cache.match(SDK_URL);
-    if (cached) return cached;
-
-    const res = await fetch(SDK_URL, {
-      mode: 'cors', credentials: 'omit', redirect: 'error', cache: 'no-store',
-    });
-    if (res.ok && /^(application|text)\/javascript(?:\s*;|$)/i.test(res.headers.get('content-type') || '')) {
-      await cache.put(SDK_URL, res.clone()).catch(() => {});
-      return res;
-    }
-    if (!res.ok) return res;
-  } catch (_) {
-    // A CORS or cache error must not prevent the browser's normal script request.
-  }
-  return fetch(req, { credentials: 'omit', cache: 'no-store' });
-}
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
@@ -83,10 +60,6 @@ self.addEventListener('fetch', (e) => {
       }
       return res;
     })());
-    return;
-  }
-  if (req.url === SDK_URL && req.destination === 'script') {
-    e.respondWith(loadSdk(req));
     return;
   }
   // Yalnız açıkça listelenen statik URL'ler. Sorgulu URL'ler ve API yanıtları önbelleğe girmez.
