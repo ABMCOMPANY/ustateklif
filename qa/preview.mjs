@@ -22,7 +22,7 @@ export const server=createServer((req,res)=>{
  const unavailable=async()=>({error:{message:'Yerel önizlemede oturum açılamaz.'}});
  window.supabase={createClient:()=>({auth:{onAuthStateChange:fn=>setTimeout(()=>fn('INITIAL_SESSION',null),0),signInWithPassword:unavailable,signUp:unavailable,resetPasswordForEmail:unavailable,signInWithOtp:unavailable},rpc:async()=>({data:[]})})}`)
  }
- if(['/turkiye-locations.js','/manifest.webmanifest','/icon-180.png','/icon-192.png','/icon-512.png','/hero-person.png'].includes(path)){
+ if(['/locale.js','/turkiye-locations.js','/manifest.webmanifest','/icon-180.png','/icon-192.png','/icon-512.png','/hero-person.png'].includes(path)){
  res.setHeader('Content-Type',path.endsWith('.js')?'application/javascript':path.endsWith('.png')?'image/png':'application/manifest+json')
  return res.end(readFileSync('.'+path))
  }

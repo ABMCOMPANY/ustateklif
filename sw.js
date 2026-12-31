@@ -1,9 +1,9 @@
 // Yalnız statik uygulama kabuğu önbelleğe alınır; kullanıcı/API cevapları alınmaz.
-const CACHE = 'tamisim-static-v121';
+const CACHE = 'tamisim-static-v122';
 const ROOT_URL = self.registration.scope;
 const HTML_URL = new URL('./index.html', ROOT_URL).href;
 const SHELL = [
-  './app.js', './vendor/supabase.js', './config.js', './turkiye-locations.js',
+  './locale.js', './app.js', './vendor/supabase.js', './config.js', './turkiye-locations.js',
   './manifest.webmanifest', './icon-192.png', './icon-512.png',
 ];
 const HERO_URL = new URL('./hero-person.png',ROOT_URL).href;

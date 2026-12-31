@@ -2,7 +2,12 @@
 'use strict';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const tl=n=>Number(n).toLocaleString('tr-TR')+' ₺';
+const uiText=interfaceLanguage.text;
+document.querySelectorAll('[data-language]').forEach(button=>button.addEventListener('click',()=>{
+  interfaceLanguage.set(button.dataset.language);
+  render();
+}));
+const tl=n=>Number(n).toLocaleString(interfaceLanguage.locale())+' ₺';
 
 const KAT={
   boya:{ad:'Boya & Badana',ikon:'',grup:'Ev & Tadilat',sorunlar:['İç cephe boya','Dış cephe boya','Tek oda boya','Tavan boya','Duvar kağıdı sökme / uygulama','Alçı / sıva tamiri','Rutubet sonrası boya']},
@@ -395,7 +400,7 @@ function vExperts(){
   const ids=directoryExpertIds();
   return `<div class="service-page expert-directory-page"><button class="page-back" data-a="closeExperts">← Ana sayfaya dön</button>
     <section class="experts-head"><span class="section-kicker">Uzmanları keşfet</span><h1>Doğru uzmanı daha kolay bul.</h1><p>Hizmet alanı, tamamlanan işler ve doğrulama bilgilerine göz at. Teklif almak için ilan oluşturman yeterli.</p></section>
-    <div class="expert-filter-row"><button data-a="expertFilter" data-v="hepsi" aria-pressed="${S.expertFilter==='hepsi'}">Tümü</button>${Object.entries(KAT).map(([k,v])=>`<button data-a="expertFilter" data-v="${k}" aria-pressed="${S.expertFilter===k}">${esc(v.ad)}</button>`).join('')}</div>
+    <div class="expert-filter-row"><button data-a="expertFilter" data-v="hepsi" aria-pressed="${S.expertFilter==='hepsi'}">Tümü</button>${Object.entries(KAT).map(([k,v])=>`<button data-a="expertFilter" data-v="${k}" aria-pressed="${S.expertFilter===k}">${esc(uiText(v.ad))}</button>`).join('')}</div>
     <div class="expert-directory">${ids.length?ids.map(directoryExpertCard).join(''):'<div class="empty pro-empty"><span>⌕</span><h3>Bu alanda profil görünmüyor</h3><p>Başka bir hizmet seçebilir veya ilan vererek uzmanlardan teklif bekleyebilirsin.</p></div>'}</div></div>`;
 }
 function proCard(id){const p=prof(id),st=stat(id),sv=p.services||[],ar=(p.service_districts&&p.service_districts.length?p.service_districts:p.service_areas)||[];const complete=!!(p.bio&&sv.length&&p.service_city);const loc=p.service_city?[p.service_city,...ar.slice(0,3)]:ar.slice(0,3);const fullVerified=!!(p.identity_verified&&p.vocational_verified);const trust=(fullVerified?'<span class="badge verified-pro">✓ Doğrulanmış Uzman</span>':'')+(!fullVerified&&p.identity_verified?'<span class="badge">✓ Kimlik doğrulandı</span>':'')+(!fullVerified&&p.vocational_verified?'<span class="badge">✓ Mesleki belge doğrulandı</span>':'')+(p.business_verified?'<span class="badge">✓ İşletme doğrulandı</span>':'')+(p.phone_verified?'<span class="badge">✓ Telefon doğrulandı</span>':'');const safety=id!==uid()?`<div class="foot"><button class="link" data-a="reportUser" data-v="${id}">Şikâyet et</button><button class="link" data-a="blockUser" data-v="${id}">Engelle</button></div>`:'';return `<div class="procard expert-card"><div class="protop expert-head"><div class="proavatar expert-avatar">${esc(initials(p.name))}</div><div><strong>${esc(p.name)}</strong><div class="muted small">${esc(p.title||'Servis ve tamir')}</div></div></div>${p.bio?`<p class="probio">${esc(p.bio)}</p>`:''}<div class="badges expert-badges">${st.rating!=null?`<span class="badge">★ ${Number(st.rating).toFixed(1)} · ${st.jobs} tamamlanan iş</span>`:`<span class="badge">Yeni uzman</span>`}${trust}${sv.slice(0,4).map(x=>`<span class="badge">${esc(x)}</span>`).join('')}${loc.map(x=>`<span class="badge">📍 ${esc(x)}</span>`).join('')}${complete?'<span class="badge">✓ Profil tamamlandı</span>':''}</div>${safety}</div>`}
@@ -422,7 +427,7 @@ function partnerCategoryPicker(prefix,selected,allDefault=false){
     <summary><span><b>Hizmet alanları</b><small>${all?'Tüm hizmetler':picked.length?picked.length+' alan seçili':'Seçim yap'}</small></span><i>＋</i></summary>
     <div class="partner-cat-body">
       <label class="partner-all-choice"><input type="checkbox" id="${prefix}-all" data-partner-all="${prefix}" ${all?'checked':''}><span><b>Tüm hizmetler</b><small>Partner tüm hizmet kategorilerinde çalışabilir</small></span></label>
-      ${groups.map(g=>`<div class="partner-cat-group"><b>${esc(g)}</b><div class="partner-cat-grid">${Object.entries(KAT).filter(([,v])=>v.grup===g).map(([k,v])=>`<label><input type="checkbox" data-partner-cat="${prefix}" value="${k}" ${picked.includes(k)?'checked':''}><span>${iconFor(k)} ${esc(v.ad)}</span></label>`).join('')}</div></div>`).join('')}
+      ${groups.map(g=>`<div class="partner-cat-group"><b>${esc(g)}</b><div class="partner-cat-grid">${Object.entries(KAT).filter(([,v])=>v.grup===g).map(([k,v])=>`<label><input type="checkbox" data-partner-cat="${prefix}" value="${k}" ${picked.includes(k)?'checked':''}><span>${iconFor(k)} ${esc(uiText(v.ad))}</span></label>`).join('')}</div></div>`).join('')}
     </div>
   </details>`;
 }
@@ -493,7 +498,7 @@ function paymentPlan(l,q,pc,side){
   const tx=D.paymentRecords&&D.paymentRecords[l.id];
   const review=pc.method==='cash'&&tx?.needs_review!==false;
   if(tx&&!review){
-    extra+='<div class="payment-ledger"><span>Ödeme durumu</span><b>'+esc(PAYMENT_STATUS[tx.status]||tx.status)+'</b></div>';
+    extra+='<div class="payment-ledger"><span data-label>Ödeme durumu</span><b>'+esc(PAYMENT_STATUS[tx.status]||tx.status)+'</b></div>';
     const amounts=(Number(tx.provider_amount)>0?'<div><span>Kart için planlanan tutar</span><b>'+tl(tx.provider_amount)+'</b></div>':'')
       +(Number(tx.cash_amount)>0?'<div><span>Nakit kısmı</span><b>'+tl(tx.cash_amount)+'</b></div>':'');
     if(amounts)extra+='<details class="payment-breakdown"><summary>Kayıtlı tutar ayrıntıları</summary>'+amounts+'</details>';
@@ -514,11 +519,11 @@ function paymentPlan(l,q,pc,side){
     const mine=side==='customer'?pc.customer_cash_confirmed_at:pc.pro_cash_confirmed_at;
     const other=side==='customer'?pc.pro_cash_confirmed_at:pc.customer_cash_confirmed_at;
     const done=!!pc.cash_confirmed_at;
-    const verb=pc.method==='deposit_cash'?(side==='customer'?'Kalan nakdi ödedim':'Kalan nakdi aldım'):(side==='customer'?'Nakit ödemeyi yaptım':'Nakit ödemeyi aldım');
+    const verb=pc.method==='deposit_cash'?(side==='customer'?'Kalan nakdi ödedim':'Kalan nakdi aldım'):(side==='customer'?uiText('Nakit ödemeyi yaptım'):uiText('Nakit ödemeyi aldım'));
     if(review){
       const notice=tx?.needs_review?'Bu ödeme kaydı inceleme gerektiriyor. Destek ekibiyle iletişime geç.':'Ödeme durumu doğrulanamadı. Sayfayı yenile.';
-      extra+='<div role="status" class="cash-state">'+notice+'</div>';
-    }else if(done&&pc.method==='cash'&&tx?.status==='paid')extra+='<div class="cash-state good">✓ Nakit ödeme iki tarafça onaylandı.</div>';
+      extra+='<div role="status" class="cash-state">'+uiText(notice)+'</div>';
+    }else if(done&&pc.method==='cash'&&tx?.status==='paid')extra+='<div class="cash-state good" data-label>✓ Nakit ödeme iki tarafça onaylandı.</div>';
     else if(pc.method!=='cash'||!tx||tx.status!=='cash_pending'||Number(tx.cash_amount)<=0){
       extra+='<div class="cash-state">Bu ödeme planında nakit onayı kullanılamıyor.</div>';
     }else if(l.status!=='done'||D.workflows[l.id]?.state!=='completed'){
@@ -554,7 +559,7 @@ const locText=l=>[l.neighborhood,l.district,l.city].filter(Boolean).join(', ')||
 function locationMatch(l,p){return !!(p&&p.service_city&&norm(l.city)===norm(p.service_city));}
 
 let tt;
-function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),3400)}
+function toast(m){const t=$('#toast');t.textContent=uiText(m);t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),3400)}
 function smoothTo(id,delay=40){
   setTimeout(()=>{
     const x=document.getElementById(id);
@@ -739,13 +744,13 @@ function ticket(l,o={}){
       ${o.extra||''}
     </div></article>`;
 }
-const messageClock=new Intl.DateTimeFormat('tr-TR',{timeZone:'Europe/Istanbul',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+const messageClock=()=>new Intl.DateTimeFormat(interfaceLanguage.locale(),{timeZone:'Europe/Istanbul',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 function conversationRows(messages,senderKey,otherRole,empty){
   if(!messages.length)return `<p class="conversation-empty">${empty}</p>`;
   return messages.map(message=>{
     const mine=message[senderKey]===uid();
     const date=new Date(message.created_at||NaN);
-    const time=Number.isFinite(date.getTime())?`<time datetime="${esc(date.toISOString())}">${esc(messageClock.format(date))}</time>`:'';
+    const time=Number.isFinite(date.getTime())?`<time datetime="${esc(date.toISOString())}">${esc(messageClock().format(date))}</time>`:'';
     return `<div class="conversation-row${mine?' mine':''}"><div class="conversation-bubble">
       <div class="conversation-meta"><strong>${mine?'Sen':otherRole}</strong>${time}</div>
       <p>${esc(message.body)}</p></div></div>`;
@@ -771,7 +776,7 @@ function chatBox(l,partner,canSend){
     <div class="conversation-log" id="msgs" role="log" aria-label="İş mesajları" tabindex="0">${conversationRows(D.msgs[l.id]||[],'sender',role,'Henüz mesaj yok. İşin ayrıntılarını burada konuşabilirsin.')}</div>
     ${canSend?`<div class="conversation-body">
       ${conversationFeedback('job:'+l.id)}
-      <div class="conversation-composer"><input class="in" id="chat-input" aria-label="İş mesajı" placeholder="Mesajını yaz…" autocomplete="off" maxlength="1000"><button type="button" data-a="send">Gönder</button></div>
+      <div class="conversation-composer"><input class="in" id="chat-input" aria-label="İş mesajı" placeholder="Mesajını yaz…" autocomplete="off" maxlength="1000"><button type="button" data-a="send" data-label>Gönder</button></div>
     </div>`:'<p class="conversation-notice">İş tamamlandı. Bu konuşma salt okunur.</p>'}
   </section>`;
 }
@@ -806,7 +811,7 @@ function preselectionThread(q,l){
     <div class="conversation-body">
       ${conversationFeedback('offer:'+q.id)}
       ${canSend&&remaining?`<div class="conversation-composer">
-        <input class="in" id="pre-message-${q.id}" maxlength="500" autocomplete="off" aria-label="Teklif mesajı" aria-describedby="offer-chat-limit-${q.id}" placeholder="Kısa mesajını yaz…" value="${esc(S.preDrafts[q.id]||'')}"><button type="button" data-a="sendPreMessage" data-v="${q.id}">Gönder</button>
+        <input class="in" id="pre-message-${q.id}" maxlength="500" autocomplete="off" aria-label="Teklif mesajı" aria-describedby="offer-chat-limit-${q.id}" placeholder="Kısa mesajını yaz…" value="${esc(S.preDrafts[q.id]||'')}"><button type="button" data-a="sendPreMessage" data-v="${q.id}" data-label>Gönder</button>
       </div><p class="conversation-limit" id="offer-chat-limit-${q.id}">Kalan mesaj hakkın: ${remaining}/10</p>`:`<p class="conversation-notice">${closedReason}</p>`}
       ${active?'<p class="conversation-help">Telefon, e-posta, sosyal medya hesabı veya harici bağlantı paylaşma.</p>':''}
     </div>
@@ -829,7 +834,7 @@ function appointmentIso(v){
 }
 function appointmentText(v){
   const d=new Date(v);if(Number.isNaN(d.getTime()))return 'Geçersiz tarih';
-  return new Intl.DateTimeFormat('tr-TR',{timeZone:'Europe/Istanbul',dateStyle:'long',timeStyle:'short'}).format(d);
+  return new Intl.DateTimeFormat(interfaceLanguage.locale(),{timeZone:'Europe/Istanbul',dateStyle:'long',timeStyle:'short'}).format(d);
 }
 function appointmentError(e){
   const m=String(e&&e.message||'').toLocaleLowerCase('tr-TR');
@@ -862,7 +867,7 @@ function appointmentPicker(id,submitLabel){
 function appointmentSlot(a,label){
   const date=new Date(a.proposed_at);
   if(!a.proposed_at||!Number.isFinite(date.getTime()))return '<p class="appointment-feedback">Randevu zamanı görüntülenemiyor.</p>';
-  const format=options=>new Intl.DateTimeFormat('tr-TR',{timeZone:'Europe/Istanbul',...options}).format(date);
+  const format=options=>new Intl.DateTimeFormat(interfaceLanguage.locale(),{timeZone:'Europe/Istanbul',...options}).format(date);
   return `<div class="appointment-slot">
     <div class="appointment-calendar" aria-hidden="true"><span>${format({month:'short'})}</span><b>${format({day:'numeric'})}</b></div>
     <div><h4>${label}</h4><time datetime="${esc(a.proposed_at)}">${format({dateStyle:'long'})}</time>
@@ -881,8 +886,8 @@ function appointmentCard(l,standalone=false){
   }else if(a.status==='confirmed'){
     badge='Kesinleşti';kind='confirmed';
     body=appointmentSlot(a,'Kesinleşen randevu')+`<details class="appointment-alternative">
-      <summary>Randevu için destek al</summary>
-      <p>Destek talebi randevuyu değiştirmez veya iptal etmez.</p>
+      <summary data-label>Randevu için destek al</summary>
+      <p data-label>Destek talebi randevuyu değiştirmez veya iptal etmez.</p>
       ${Object.entries(appointmentIssues).map(([kind,title])=>`<button type="button" class="btn ghost sm" data-a="appointmentSupport" data-v="${l.id}|${a.revision}|${kind}">${title}</button>`).join('')}
     </details>`;
   }else if(a.status==='awaiting_expert'||a.status==='awaiting_customer'){
@@ -893,9 +898,9 @@ function appointmentCard(l,standalone=false){
       const previous=document.getElementById('appointment-alternative-'+l.id);
       const open=previous?.open&&previous.dataset.user===uid();
       body+=`<div class="appointment-actions">
-        <button type="button" class="appointment-primary" data-a="acceptAppointment" data-v="${l.id}|${a.revision}">Randevuyu kabul et</button>
+        <button type="button" class="appointment-primary" data-a="acceptAppointment" data-v="${l.id}|${a.revision}" data-label>Randevuyu kabul et</button>
         <details class="appointment-alternative" id="appointment-alternative-${l.id}" data-user="${esc(uid())}" ${open?'open':''}>
-          <summary>Başka zaman öner</summary>${appointmentPicker(l.id,'Öneriyi gönder')}
+          <summary data-label>Başka zaman öner</summary>${appointmentPicker(l.id,'Öneriyi gönder')}
         </details></div>`;
     }
   }else{
@@ -919,7 +924,7 @@ const WORKFLOW_STATES=['awaiting_appointment','scheduled','en_route','in_progres
 const WORKFLOW_STEPS=['Uzman seçildi','Randevu','Yolda','İş başladı','Tamamlama','Tamamlandı'];
 function agreementCard(l){
   const s=D.snapshots[l.id];if(!s)return '';
-  return `<section class="agreement-card"><span class="section-kicker">Değiştirilemez kayıt</span><h2>Anlaşılan iş</h2><p class="muted small">Uzman seçildiği andaki ilan ve teklif özeti.</p><div class="agreement-grid"><div><span>Hizmet</span><b>${esc(KAT[s.category]&&KAT[s.category].ad||s.category)}</b></div><div><span>Teklif</span><b>${tl(s.quote_price)}</b></div><div><span>İş kapsamı</span><b>${esc((s.service_problems||[]).join(', ')||'Belirtilmedi')}</b></div><div><span>Tahmini süre</span><b>${esc(s.quote_eta||'Belirtilmedi')}</b></div></div>${s.listing_description?`<p class="agreement-note"><b>İlan notu:</b> ${esc(s.listing_description)}</p>`:''}${s.quote_note?`<p class="agreement-note"><b>Teklif notu:</b> ${esc(s.quote_note)}</p>`:''}</section>`;
+  return `<section class="agreement-card"><span class="section-kicker">Değiştirilemez kayıt</span><h2>Anlaşılan iş</h2><p class="muted small">Uzman seçildiği andaki ilan ve teklif özeti.</p><div class="agreement-grid"><div><span data-label>Hizmet</span><b>${esc(KAT[s.category]&&KAT[s.category].ad||s.category)}</b></div><div><span>Teklif</span><b>${tl(s.quote_price)}</b></div><div><span>İş kapsamı</span><b>${esc((s.service_problems||[]).join(', ')||'Belirtilmedi')}</b></div><div><span>Tahmini süre</span><b>${esc(s.quote_eta||'Belirtilmedi')}</b></div></div>${s.listing_description?`<p class="agreement-note"><b>İlan notu:</b> ${esc(s.listing_description)}</p>`:''}${s.quote_note?`<p class="agreement-note"><b>Teklif notu:</b> ${esc(s.quote_note)}</p>`:''}</section>`;
 }
 function workflowError(e){
   const m=String(e&&e.message||'').toLocaleLowerCase('tr-TR');
@@ -963,80 +968,80 @@ function vSetup(){
     <div><label class="lb" for="s-url">Proje adresi</label><input class="in" id="s-url" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="https://xxxx.supabase.co" value="${esc(S.cfgDraft.url)}"></div>
     <div><label class="lb" for="s-key">Genel anahtar</label><input class="in" id="s-key" autocapitalize="off" autocomplete="off" placeholder="eyJ... veya sb_publishable_..." value="${esc(S.cfgDraft.key)}"></div>
   </div>
-  <button class="btn block" data-a="saveCfg">Kaydet</button>
+  <button class="btn block" data-a="saveCfg" data-label>Kaydet</button>
   <p class="muted small">Gizli (service_role veya secret) anahtarı asla girme.</p></div>`;
 }
 function vGuest(){
   if(S.guestCat&&KAT[S.guestCat]){
     const v=KAT[S.guestCat];
-    return `<section class="service-page guest-service-page"><button class="page-back" data-a="guestBack">← Tüm hizmetler</button><section class="create-head"><span class="eyebrow">${esc(v.grup)}</span><h1>${iconFor(S.guestCat)} ${esc(v.ad)}</h1><p>İhtiyacına uygun hizmeti seç, detayları incele. İlan vermek istediğinde ücretsiz hesap açabilirsin.</p></section><div class="field create-card"><h2>Hangi hizmete ihtiyacın var?</h2><div class="chips">${v.sorunlar.map(x=>`<button class="chip" data-a="guestService" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div></div><section class="trustbox"><div class="trusticon">✓</div><div><h3>${esc(v.ad)} için teklif al</h3><p>İşini anlat, uygun uzmanlardan gelen teklifleri karşılaştır.</p></div></section><button class="btn block" data-a="requireAuth" data-v="newIlan">Bu hizmet için ilan ver</button></section>`;
+    return `<section class="service-page guest-service-page"><button class="page-back" data-a="guestBack">← Tüm hizmetler</button><section class="create-head"><span class="eyebrow">${esc(v.grup)}</span><h1>${iconFor(S.guestCat)} ${esc(uiText(v.ad))}</h1><p>İhtiyacına uygun hizmeti seç, detayları incele. İlan vermek istediğinde ücretsiz hesap açabilirsin.</p></section><div class="field create-card"><h2 data-label>Hangi hizmete ihtiyacın var?</h2><div class="chips">${v.sorunlar.map(x=>`<button class="chip" data-a="guestService" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div></div><section class="trustbox"><div class="trusticon">✓</div><div><h3>${esc(uiText(v.ad))} için teklif al</h3><p>İşini anlat, uygun uzmanlardan gelen teklifleri karşılaştır.</p></div></section><button class="btn block" data-a="requireAuth" data-v="newIlan" data-label>Bu hizmet için ilan ver</button></section>`;
   }
   const q=(S.guestSearch||'').trim().toLocaleLowerCase('tr-TR');
-  const matches=Object.entries(KAT).filter(([,v])=>!q||v.ad.toLocaleLowerCase('tr-TR').includes(q)||v.grup.toLocaleLowerCase('tr-TR').includes(q)||v.sorunlar.some(x=>x.toLocaleLowerCase('tr-TR').includes(q)));
+  const matches=Object.entries(KAT).filter(([,v])=>!q||uiText(v.ad).toLocaleLowerCase('tr-TR').includes(q)||v.ad.toLocaleLowerCase('tr-TR').includes(q)||v.grup.toLocaleLowerCase('tr-TR').includes(q)||v.sorunlar.some(x=>x.toLocaleLowerCase('tr-TR').includes(q)));
   const groups=[...new Set(matches.map(([,v])=>v.grup))];
-  const sections=groups.map(g=>`<section class="home-section guest-group"><div class="home-title"><h2>${esc(g)}</h2></div><div class="homecats">${matches.filter(([,v])=>v.grup===g).map(([k,v])=>`<button class="homecat" data-a="guestCat" data-v="${k}"><span>${iconFor(k)}</span><b>${esc(v.ad)}</b><small>${q?esc(v.sorunlar.filter(x=>x.toLocaleLowerCase('tr-TR').includes(q)).slice(0,2).join(' · ')):''}</small></button>`).join('')}</div></section>`).join('') || `<div class="empty"><span>⌕</span><h3>Hizmet bulunamadı</h3><p>Başka bir hizmet adı veya sorun yazarak tekrar ara.</p></div>`;
-  return `<div class="home-shell guest-home"><section class="hero"><img class="guest-hero-person" src="hero-person.png" alt="" aria-hidden="true" decoding="async"><span class="hero-callout" aria-hidden="true">Teklifleri<br>karşılaştır</span><span class="hero-spark" aria-hidden="true"><i></i><i></i><i></i></span><div class="hero-copy"><h1>İhtiyacın neyse,<br><em>uzmanı burada.</em></h1><p>Hizmetleri keşfet, ihtiyacını bul. İlan vermek istediğinde ücretsiz kayıt ol.</p><div class="hero-actions"><button class="hero-create" data-a="requireAuth" data-v="newIlan">İlan Oluştur</button></div></div></section><aside class="hero-proof" aria-label="Tamİşim güven özellikleri"><div><b>Ücretsiz ilan</b><small>İhtiyacını birkaç adımda yayınla.</small></div><div><b>Teklifleri karşılaştır</b><small>Fiyatı ve uzman profilini birlikte incele.</small></div><div><b>Güvenli seçim</b><small>Puan ve doğrulama bilgilerini gör.</small></div></aside>
-  <div class="guest-catalog"><section class="home-section guest-catalog-title" id="guest-services"><div class="home-title"><h2>${q?'Arama sonuçları':'Tüm kategoriler'}</h2><div class="guest-search-panel"><div class="searchbox"><label for="guest-search" aria-label="Hizmet ara">⌕</label><input id="guest-search" value="${esc(S.guestSearch)}" placeholder="Hizmet ara: su kaçağı, klima, boya..." autocomplete="off"></div></div></div></section>${sections}</div>
-  <section class="steps"><h2>Nasıl çalışır?</h2><div><b>1</b><span><strong>İhtiyacını anlat</strong><small>Ücretsiz hesap açıp ilanını oluştur.</small></span></div><div><b>2</b><span><strong>Teklifleri karşılaştır</strong><small>Fiyat ve uzman profilini incele.</small></span></div><div><b>3</b><span><strong>Uzmanını seç</strong><small>Mesajlaş ve işini tamamla.</small></span></div></section>
+  const sections=groups.map(g=>`<section class="home-section guest-group"><div class="home-title"><h2>${esc(uiText(g))}</h2></div><div class="homecats">${matches.filter(([,v])=>v.grup===g).map(([k,v])=>`<button class="homecat" data-a="guestCat" data-v="${k}"><span>${iconFor(k)}</span><b>${esc(uiText(v.ad))}</b><small>${q?esc(v.sorunlar.filter(x=>x.toLocaleLowerCase('tr-TR').includes(q)).slice(0,2).join(' · ')):''}</small></button>`).join('')}</div></section>`).join('') || `<div class="empty"><span>⌕</span><h3 data-label>Hizmet bulunamadı</h3><p data-label>Başka bir hizmet adı veya sorun yazarak tekrar ara.</p></div>`;
+  return `<div class="home-shell guest-home"><section class="hero"><img class="guest-hero-person" src="hero-person.png" alt="" aria-hidden="true" decoding="async"><span class="hero-callout" aria-hidden="true">${document.documentElement.lang==='ar'?'قارن<br>العروض':'Teklifleri<br>karşılaştır'}</span><span class="hero-spark" aria-hidden="true"><i></i><i></i><i></i></span><div class="hero-copy"><h1>${uiText('İhtiyacın neyse,')}<br><em data-label>uzmanı burada.</em></h1><p data-label>Hizmetleri keşfet, ihtiyacını bul. İlan vermek istediğinde ücretsiz kayıt ol.</p><div class="hero-actions"><button class="hero-create" data-a="requireAuth" data-v="newIlan" data-label>İlan Oluştur</button></div></div></section><aside class="hero-proof" aria-label="Tamİşim güven özellikleri"><div><b data-label>Ücretsiz ilan</b><small data-label>İhtiyacını birkaç adımda yayınla.</small></div><div><b data-label>Teklifleri karşılaştır</b><small data-label>Fiyatı ve uzman profilini birlikte incele.</small></div><div><b data-label>Güvenli seçim</b><small data-label>Puan ve doğrulama bilgilerini gör.</small></div></aside>
+  <div class="guest-catalog"><section class="home-section guest-catalog-title" id="guest-services"><div class="home-title"><h2>${q?uiText('Arama sonuçları'):uiText('Tüm kategoriler')}</h2><div class="guest-search-panel"><div class="searchbox"><label for="guest-search" data-local-aria-label="" aria-label="Hizmet ara">⌕</label><input id="guest-search" value="${esc(S.guestSearch)}" data-local-placeholder="" placeholder="Hizmet ara: su kaçağı, klima, boya..." autocomplete="off"></div></div></div></section>${sections}</div>
+  <section class="steps"><h2 data-label>Nasıl çalışır?</h2><div><b>1</b><span><strong data-label>İhtiyacını anlat</strong><small data-label>Ücretsiz hesap açıp ilanını oluştur.</small></span></div><div><b>2</b><span><strong data-label>Teklifleri karşılaştır</strong><small data-label>Fiyat ve uzman profilini incele.</small></span></div><div><b>3</b><span><strong data-label>Uzmanını seç</strong><small data-label>Mesajlaş ve işini tamamla.</small></span></div></section>
   <section class="guest-convert">
-    <span class="guest-convert-kicker">Başlamaya hazır mısın?</span>
-    <h2>İşini birkaç dakikada yayınla.</h2>
-    <p>İlan vermek ücretsiz. Gelen teklifleri karşılaştır, sana uygun uzmanı seç.</p>
-    <button class="guest-convert-primary" data-a="requireAuth" data-v="newIlan"><span>＋</span><b>Ücretsiz ilan oluştur</b><i>→</i></button>
-    <div class="guest-signin-row"><span>Zaten Tamİşim hesabın var mı?</span><button data-a="showAuth">Giriş yap <i>→</i></button></div>
-  </section><nav class="guest-bottomnav" aria-label="Misafir alt menüsü"><button type="button" data-a="navHome" aria-current="page"><span aria-hidden="true">⌂</span><small>Ana Sayfa</small></button><button type="button" data-a="showAuth"><span aria-hidden="true">▤</span><small>İlanlarım</small></button><button type="button" data-a="showAuth"><span aria-hidden="true">♢</span><small>Bildirimler</small></button><button type="button" data-a="showAuth"><span aria-hidden="true">○</span><small>Profil</small></button></nav></div>`;
+    <span class="guest-convert-kicker" data-label>Başlamaya hazır mısın?</span>
+    <h2 data-label>İşini birkaç dakikada yayınla.</h2>
+    <p data-label>İlan vermek ücretsiz. Gelen teklifleri karşılaştır, sana uygun uzmanı seç.</p>
+    <button class="guest-convert-primary" data-a="requireAuth" data-v="newIlan"><span>＋</span><b data-label>Ücretsiz ilan oluştur</b><i>→</i></button>
+    <div class="guest-signin-row"><span data-label>Zaten Tamİşim hesabın var mı?</span><button data-a="showAuth">${uiText('Giriş yap')} <i>→</i></button></div>
+  </section><nav class="guest-bottomnav" aria-label="Misafir alt menüsü"><button type="button" data-a="navHome" aria-current="page"><span aria-hidden="true">⌂</span><small data-label>Ana Sayfa</small></button><button type="button" data-a="showAuth"><span aria-hidden="true">▤</span><small data-label>İlanlarım</small></button><button type="button" data-a="showAuth"><span aria-hidden="true">♢</span><small data-label>Bildirimler</small></button><button type="button" data-a="showAuth"><span aria-hidden="true">○</span><small data-label>Profil</small></button></nav></div>`;
 }
 function vAuth(){
   const up=S.authMode==='up',fromListing=S.pendingAction==='newIlan',confirming=!!S.confirmationEmail;
   return `<div class="auth-shell ${confirming?'service-page':'auth-entry'}">
-    ${confirming?`<button class="auth-back" data-a="backGuest">← <span>Hizmetlere dön</span></button>
-    <section class="auth-welcome"><span class="auth-kicker">E-posta doğrulama</span>
-      <h1>E-postanı kontrol et</h1><p>Hesabını kullanmadan önce e-posta adresini doğrulaman gerekiyor.</p>
-    </section>`:`<button type="button" class="auth-close" data-a="backGuest" aria-label="Hizmetlere dön">×</button>
+    ${confirming?`<button class="auth-back" data-a="backGuest">← <span data-label>Hizmetlere dön</span></button>
+    <section class="auth-welcome"><span class="auth-kicker" data-label>E-posta doğrulama</span>
+      <h1 data-label>E-postanı kontrol et</h1><p data-label>Hesabını kullanmadan önce e-posta adresini doğrulaman gerekiyor.</p>
+    </section>`:`<button type="button" class="auth-close" data-a="backGuest" data-local-aria-label="" aria-label="Hizmetlere dön">×</button>
     <section class="auth-entry-hero">
       <img src="hero-person.png" alt="">
-      <h1>${up?'Tamİşim’e katıl':'Tekrar<br> hoş geldin, <span>uzmanın burada.</span>'}</h1>
-      <p>${fromListing?(up?'Hesabını oluştur; hazırladığın ilana kaldığın yerden devam et.':'İlanını yayınlamak için giriş yap; kaldığın yerden devam et.'):'İlanlarını, tekliflerini ve mesajlarını tek yerden yönet.'}</p>
+      <h1>${up?uiText('Tamİşim’e katıl'):(document.documentElement.lang==='ar'?'أهلاً بعودتك، <span>مختصّك هنا.</span>':'Tekrar<br> hoş geldin, <span>uzmanın burada.</span>')}</h1>
+      <p>${fromListing?(up?'Hesabını oluştur; hazırladığın ilana kaldığın yerden devam et.':'İlanını yayınlamak için giriş yap; kaldığın yerden devam et.'):uiText('İlanlarını, tekliflerini ve mesajlarını tek yerden yönet.')}</p>
     </section>`}
     <section class="auth-card">
-      ${fromListing?`<div class="auth-context"><span>✓</span><div><b>İlanın hazır</b><small>${up?'Kayıttan':'Girişten'} sonra doğrudan ilan oluşturma adımına geçeceksin.</small></div></div>`:''}
-      <div class="auth-card-title"><h2>${confirming?'Doğrulama bekleniyor':up?'Hesabını oluştur':'Giriş yap'}</h2></div>
+      ${fromListing?`<div class="auth-context"><span>✓</span><div><b data-label>İlanın hazır</b><small>${up?'Kayıttan':'Girişten'} sonra doğrudan ilan oluşturma adımına geçeceksin.</small></div></div>`:''}
+      <div class="auth-card-title"><h2>${confirming?uiText('Doğrulama bekleniyor'):up?uiText('Hesabını oluştur'):uiText('Giriş yap')}</h2></div>
       ${confirming?`<div class="auth-confirm"><p>Bağlantı <strong>${esc(S.confirmationEmail)}</strong> adresine gönderildi.</p><ul><li>Gelen kutusu ile spam/junk klasörünü kontrol et.</li><li>Bağlantıya tıkladıktan sonra Tamİşim’e dönüp giriş yap.</li></ul>${S.authErr?`<div class="err" role="alert">${esc(S.authErr)}</div>`:''}${S.authInfo?`<div class="info">${esc(S.authInfo)}</div>`:''}<button class="auth-primary" data-a="resendConfirmation" ${S.resendBusy?'disabled':''}><b>${S.resendBusy?'Gönderiliyor…':'Doğrulama e-postasını tekrar gönder'}</b><span>↻</span></button><button class="auth-forgot" data-a="confirmationToLogin">Giriş ekranına dön</button></div>`:`
       <div class="auth-fields">
-        ${up?`<label><span>Adın</span><input class="in" id="au-name" autocomplete="name" placeholder="Adın veya işletme adın" value="${esc(S.auth.name)}"></label>`:''}
-        <label for="au-email"><span>E-posta</span><span class="auth-input"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg><input class="in" id="au-email" type="email" inputmode="email" autocapitalize="off" autocomplete="email" placeholder="ornek@email.com" value="${esc(S.auth.email)}"></span></label>
-        <div><div class="field-caption"><label for="au-pass">Şifre</label>${up?'':'<button type="button" class="auth-forgot" data-a="forgotPass">Şifremi unuttum</button>'}</div>
-          <div class="auth-input"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><input class="in" id="au-pass" type="password" autocomplete="${up?'new-password':'current-password'}" placeholder="${up?'En az 6 karakter':'Şifren'}" value="${esc(S.auth.pass)}"><button type="button" class="auth-eye" aria-label="Şifreyi göster" aria-controls="au-pass" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/><path class="eye-slash" d="m3 3 18 18"/></svg></button></div>
+        ${up?`<label><span data-label>Adın</span><input class="in" id="au-name" autocomplete="name" data-local-placeholder="" placeholder="Adın veya işletme adın" value="${esc(S.auth.name)}"></label>`:''}
+        <label for="au-email"><span data-label>E-posta</span><span class="auth-input"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg><input class="in" id="au-email" type="email" inputmode="email" autocapitalize="off" autocomplete="email" placeholder="ornek@email.com" value="${esc(S.auth.email)}"></span></label>
+        <div><div class="field-caption"><label for="au-pass" data-label>Şifre</label>${up?'':'<button type="button" class="auth-forgot" data-a="forgotPass" data-label>Şifremi unuttum</button>'}</div>
+          <div class="auth-input"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><input class="in" id="au-pass" type="password" autocomplete="${up?'new-password':'current-password'}" placeholder="${up?'En az 6 karakter':'Şifren'}" value="${esc(S.auth.pass)}"><button type="button" class="auth-eye" data-local-aria-label="" aria-label="Şifreyi göster" aria-controls="au-pass" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/><path class="eye-slash" d="m3 3 18 18"/></svg></button></div>
         </div>
       </div>
       ${S.authErr?`<div class="err" role="alert">${esc(S.authErr)}</div>`:''}
       ${S.authInfo?`<div class="info">${esc(S.authInfo)}</div>`:''}
-      ${up?'<label class="terms-check"><input id="au-terms" type="checkbox" '+(S.auth.terms?'checked':'')+'> <span><button type="button" class="inline-link" data-a="legal">Kullanım Koşulları</button> ve <button type="button" class="inline-link" data-a="legal">Gizlilik/KVKK bilgilendirmesini</button> okudum ve kabul ediyorum.</span></label>':''}
-      <button class="auth-primary" data-a="authGo"><b>${up?'Ücretsiz kayıt ol':'Giriş yap'}</b><span>→</span></button>
+      ${up?'<label class="terms-check"><input id="au-terms" type="checkbox" '+(S.auth.terms?'checked':'')+'> <span><button type="button" class="inline-link" data-a="legal" data-label>Kullanım Koşulları</button> ve <button type="button" class="inline-link" data-a="legal">Gizlilik/KVKK bilgilendirmesini</button> okudum ve kabul ediyorum.</span></label>':''}
+      <button class="auth-primary" data-a="authGo"><b>${up?uiText('Ücretsiz kayıt ol'):uiText('Giriş yap')}</b><span>→</span></button>
       `}
     </section>
     ${confirming?'':`<section class="auth-switch">
-      <div><b>${up?'Zaten hesabın var mı?':'Tamİşim’de yeni misin?'}</b><small>${up?'Hesabına güvenli şekilde giriş yap.':'Ücretsiz hesap aç ve ilan vermeye başla.'}</small></div>
-      <button data-a="authMode">${up?'Giriş yap':'Kayıt ol'} <span>→</span></button>
+      <div><b>${up?uiText('Zaten hesabın var mı?'):uiText('Tamİşim’de yeni misin?')}</b><small>${up?uiText('Hesabına güvenli şekilde giriş yap.'):uiText('Ücretsiz hesap aç ve ilan vermeye başla.')}</small></div>
+      <button data-a="authMode">${up?uiText('Giriş yap'):uiText('Kayıt ol')} <span>→</span></button>
     </section>`}
     ${confirming?'':`<ul class="auth-benefits" aria-label="Tamİşim avantajları">
-      <li><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h9l9 9-8 8-10-10Z"/><circle cx="8" cy="8" r="1"/></svg></i>Ücretsiz ilan</li>
-      <li><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v16m-5 2h10M3 6h18M5 6l-3 7h6L5 6Zm14 0-3 7h6l-3-7Z"/></svg></i>Teklifleri karşılaştır</li>
-      <li><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 8 3v6c0 5-4 9-8 11-4-2-8-6-8-11V5Z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg></i>Güvenli seçim</li>
+      <li><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h9l9 9-8 8-10-10Z"/><circle cx="8" cy="8" r="1"/></svg></i>${uiText('Ücretsiz ilan')}</li>
+      <li><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v16m-5 2h10M3 6h18M5 6l-3 7h6L5 6Zm14 0-3 7h6l-3-7Z"/></svg></i>${uiText('Teklifleri karşılaştır')}</li>
+      <li><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 8 3v6c0 5-4 9-8 11-4-2-8-6-8-11V5Z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg></i>${uiText('Güvenli seçim')}</li>
     </ul>`}
-    ${up?'<p class="auth-beta-note">Beta döneminde gerçek kart tahsilatı aktif değildir.</p>':''}
+    ${up?'<p class="auth-beta-note" data-label>Beta döneminde gerçek kart tahsilatı aktif değildir.</p>':''}
   </div>`;
 }
 function vSupport(){
   const rows=(S.supportRequests||[]).map(x=>`<article class="support-item"><div class="qhead"><div><h3>${esc(x.subject)}</h3>${x.appointment_listing_id?`<small>İş #${esc(x.appointment_listing_id)} · ${esc(appointmentIssues[x.appointment_issue])}</small>`:''}<p class="muted small">${esc({general:'Genel',payment:'Ödeme',account:'Hesap',safety:'Güvenlik',technical:'Teknik',partner:'Partner'}[x.category]||x.category)} · ${ago(x.created_at)}</p></div><span class="pill ${x.status==='resolved'||x.status==='closed'?'good':x.status==='in_progress'?'amber':''}">${x.status==='open'?'Açık':x.status==='in_progress'?'İnceleniyor':x.status==='resolved'?'Çözüldü':'Kapalı'}</span></div><p class="qnote">${esc(x.message)}</p>${x.admin_response?`<div class="support-reply"><b>Tamİşim yanıtı</b><p>${esc(x.admin_response)}</p></div>`:''}</article>`).join('');
   return `<div class="service-page support-page"><button class="page-back" data-a="closeSupport">← Hesabıma dön</button>
-  <div class="pagehead"><div><span class="eyebrow">Yardım</span><h1>Destek merkezi</h1><p class="lede">Teknik sorun, hesap, ödeme veya güvenlik konularını buradan iletebilirsin.</p></div><button class="btn ghost sm" data-a="supportRefresh">Yenile</button></div>
-  <section class="legal-card support-form"><h2>Yeni destek talebi</h2>
+  <div class="pagehead"><div><span class="eyebrow" data-label>Yardım</span><h1 data-label>Destek merkezi</h1><p class="lede" data-label>Teknik sorun, hesap, ödeme veya güvenlik konularını buradan iletebilirsin.</p></div><button class="btn ghost sm" data-a="supportRefresh" data-label>Yenile</button></div>
+  <section class="legal-card support-form"><h2 data-label>Yeni destek talebi</h2>
     ${S.supportDraft.context?`<p>İş #${esc(S.supportDraft.context.appointment_listing_id)} · Randevu, destek talebiyle değişmez. <button class="link" data-a="clearSupportContext">Vazgeç</button></p>`:''}
-    <label class="lb" for="sup-category">Konu</label><select class="in" id="sup-category"><option value="general">Genel</option><option value="technical">Teknik sorun</option><option value="account">Hesap</option><option value="payment">Ödeme</option><option value="safety">Güvenlik / şikâyet</option><option value="partner">Kurumsal partner</option></select>
-    <label class="lb" for="sup-subject">Başlık</label><input class="in" id="sup-subject" maxlength="120" placeholder="Sorunu kısaca yaz" value="${esc(S.supportDraft.subject)}">
-    <label class="lb" for="sup-message">Açıklama</label><textarea class="in" id="sup-message" maxlength="2000" placeholder="Ne olduğunu ve mümkünse hangi ekranda olduğunu anlat...">${esc(S.supportDraft.message)}</textarea>
-    <button class="btn block" data-a="sendSupport">Destek talebi gönder</button>
+    <label class="lb" for="sup-category" data-label>Konu</label><select class="in" id="sup-category"><option value="general" data-label>Genel</option><option value="technical" data-label>Teknik sorun</option><option value="account" data-label>Hesap</option><option value="payment" data-label>Ödeme</option><option value="safety" data-label>Güvenlik / şikâyet</option><option value="partner" data-label>Kurumsal partner</option></select>
+    <label class="lb" for="sup-subject" data-label>Başlık</label><input class="in" id="sup-subject" maxlength="120" data-local-placeholder="" placeholder="Sorunu kısaca yaz" value="${esc(S.supportDraft.subject)}">
+    <label class="lb" for="sup-message" data-label>Açıklama</label><textarea class="in" id="sup-message" maxlength="2000" data-local-placeholder="" placeholder="Ne olduğunu ve mümkünse hangi ekranda olduğunu anlat...">${esc(S.supportDraft.message)}</textarea>
+    <button class="btn block" data-a="sendSupport" data-label>Destek talebi gönder</button>
   </section>
   <h2>Taleplerim</h2>${rows||'<div class="empty">Henüz destek talebin yok.</div>'}</div>`;
 }
@@ -1044,7 +1049,7 @@ function vLegal(){
   const back=S.user?'Hesabıma dön':'Hizmetlere dön';
   return `<div class="service-page legal-page"><button class="page-back" data-a="closeLegal">← ${back}</button>
   <div class="pagehead"><div><span class="eyebrow">Tamİşim Beta</span><h1>Yasal bilgiler & gizlilik</h1><p class="lede">Bu metinler beta kullanımını açıklar. Şirket ve ödeme kuruluşu devreye alındığında ticari unvan, adres ve ödeme hükümleri güncellenecektir.</p></div></div>
-  <section class="legal-card"><h2>Kullanım Koşulları</h2><p>Tamİşim, hizmet arayan kullanıcılarla bağımsız hizmet sağlayıcıları buluşturan bir platformdur. Kullanıcılar ilan, teklif ve mesaj içeriklerinden kendileri sorumludur.</p><p>Beta döneminde kart tahsilatı aktif değildir. Uygulamada görünen kart tutarları yalnızca ödeme planı ve entegrasyon testleri içindir.</p><p>Yanıltıcı ilan, sahte belge, taciz, hukuka aykırı hizmet veya başkasına ait bilgilerin izinsiz kullanımı yasaktır. Güvenlik ve kötüye kullanım halinde hesaplar kısıtlanabilir.</p></section>
+  <section class="legal-card"><h2 data-label>Kullanım Koşulları</h2><p>Tamİşim, hizmet arayan kullanıcılarla bağımsız hizmet sağlayıcıları buluşturan bir platformdur. Kullanıcılar ilan, teklif ve mesaj içeriklerinden kendileri sorumludur.</p><p>Beta döneminde kart tahsilatı aktif değildir. Uygulamada görünen kart tutarları yalnızca ödeme planı ve entegrasyon testleri içindir.</p><p>Yanıltıcı ilan, sahte belge, taciz, hukuka aykırı hizmet veya başkasına ait bilgilerin izinsiz kullanımı yasaktır. Güvenlik ve kötüye kullanım halinde hesaplar kısıtlanabilir.</p></section>
   <section class="legal-card"><h2>Gizlilik / KVKK Bilgilendirmesi</h2><p>Hesap oluşturduğunda e-posta, profil bilgileri, ilan/teklif içeriği, mesajlar, işlem kayıtları ve yüklediğin belgeler hizmetin çalışması, güvenlik, destek ve kötüye kullanımın önlenmesi amaçlarıyla işlenebilir.</p><p>Doğrulama belgeleri müşterilere açık gösterilmez; inceleme amacıyla sınırlı tutulur. Ödeme sağlayıcısı bağlandığında kart verileri Tamİşim veritabanında tutulmayacak şekilde sağlayıcının güvenli altyapısı kullanılacaktır.</p><p>Verilerine erişim, düzeltme ve silme talebini hesap bölümündeki araçlardan iletebilirsin. Yasal saklama yükümlülükleri doğarsa bazı kayıtlar gereken süre boyunca tutulabilir.</p></section>
   <section class="legal-card"><h2>Beta ve ödeme bilgilendirmesi</h2><p>Tamİşim şu anda test/beta aşamasındadır. Gerçek kart tahsilatı kapalıdır. Nakit işaretlemeleri tarafların beyanına dayalı işlem kayıtlarıdır.</p><p>Şirket ve ticari ödeme hesabı aktif olduğunda uygulamada işletme bilgileri, ödeme sağlayıcısı ve ilgili sözleşmeler güncellenecektir.</p></section></div>`;
 }
@@ -1066,7 +1071,7 @@ function vAccount(){
   const verCount=verificationChecks.filter(Boolean).length;
   const expert=S.role==='usta',expertStats=stat(uid());
   const jobs=expert?expertStats.jobs:D.mine.filter(l=>l.status==='done').length;
-  const rating=expertStats.rating==null?'—':Number(expertStats.rating).toLocaleString('tr-TR',{maximumFractionDigits:1});
+  const rating=expertStats.rating==null?'—':Number(expertStats.rating).toLocaleString(interfaceLanguage.locale(),{maximumFractionDigits:1});
   const verRows=[
     {ok:p.identity_verified,title:'Kimlik',text:p.identity_verified?'Doğrulandı':'Kimlik belgesiyle doğrula'},
     {ok:p.vocational_verified,title:'Mesleki belge',text:p.vocational_verified?'Doğrulandı':'Ustalık, MYK, diploma veya sertifika'},
@@ -1087,13 +1092,13 @@ function vAccount(){
       <div class="account-section-head"><h2>Profil bilgileri</h2><div class="profile-score"><b>%${pct}</b><small>tamamlandı</small></div><p>Hizmet verdiğin bölgeyi ve kendini tanıt.</p></div>
       <div class="account-form">
         <div class="account-form-grid">
-          <label><span>Hizmet verdiğin il</span><select class="in" id="ac-city"><option value="">İl seç</option>${ILLER.map(x=>`<option value="${esc(x)}" ${S.acct.city===x?'selected':''}>${esc(x)}</option>`).join('')}</select></label>
+          <label><span>Hizmet verdiğin il</span><select class="in" id="ac-city"><option value="" data-label>İl seç</option>${ILLER.map(x=>`<option value="${esc(x)}" ${S.acct.city===x?'selected':''}>${esc(x)}</option>`).join('')}</select></label>
           <label><span>İlçeler</span><input class="in" id="ac-districts" maxlength="400" placeholder="Yenişehir, Mezitli..." value="${esc(S.acct.districts)}"><small>Boş bırakırsan tüm il kabul edilir.</small></label>
         </div>
         <label><span>Kendini ve hizmetini tanıt</span><textarea class="in" id="ac-bio" maxlength="600" placeholder="Deneyimini, çalışma şeklini ve müşterinin bilmesini istediğin noktaları yaz...">${esc(S.acct.bio)}</textarea><small>En iyi profiller kısa, net ve güven veren açıklamalar kullanır.</small></label>
         <details class="account-extra"${S.acct.name.trim().length<2?' open':''}>
           <summary>Ad, uzmanlık ve hizmetler</summary>
-        <label><span>Adın / işletme adın</span><input class="in" id="ac-name" maxlength="80" value="${esc(S.acct.name)}" placeholder="Adın veya işletme adın"></label>
+        <label><span>Adın / işletme adın</span><input class="in" id="ac-name" maxlength="80" value="${esc(S.acct.name)}" data-local-placeholder="" placeholder="Adın veya işletme adın"></label>
         <label><span>Kısa uzmanlık başlığı</span><input class="in" id="ac-title" maxlength="100" placeholder="Örn. Klima ve soğutma uzmanı" value="${esc(S.acct.title)}"></label>
         <label><span>Verdiğin hizmetler</span><input class="in" id="ac-services" maxlength="300" placeholder="Klima bakımı, montaj, gaz dolumu" value="${esc(S.acct.services)}"><small>Hizmetleri virgülle ayır.</small></label>
         </details>
@@ -1112,7 +1117,7 @@ function vAccount(){
           <p class="privacy-note">Belgeler müşterilere gösterilmez; yalnızca doğrulama incelemesinde kullanılır.</p>
           <div class="verify-grid modern">
             <label><span>Belge türü</span><select class="in" id="ver-type"><option value="identity">Kimlik</option><option value="vocational">Ustalık / kalfalık / MYK</option><option value="diploma">Diploma</option><option value="certificate">Mesleki sertifika</option><option value="business">İşletme / vergi belgesi</option></select></label>
-            <label><span>Hizmet alanı</span><select class="in" id="ver-category"><option value="general">Genel / tüm hizmetler</option>${Object.entries(KAT).map(([k,v])=>`<option value="${k}">${esc(v.ad)}</option>`).join('')}</select></label>
+            <label><span>Hizmet alanı</span><select class="in" id="ver-category"><option value="general">Genel / tüm hizmetler</option>${Object.entries(KAT).map(([k,v])=>`<option value="${k}">${esc(uiText(v.ad))}</option>`).join('')}</select></label>
             <label><span>Belge adı</span><input class="in" id="ver-doc" maxlength="100" placeholder="Örn. Ustalık belgesi"></label>
             <label class="file-drop"><input id="ver-file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"><span class="file-drop-icon">↑</span><b>Dosya seç</b><small>PDF, JPG, PNG veya WEBP · en fazla 8 MB</small></label>
           </div>
@@ -1120,29 +1125,29 @@ function vAccount(){
         </div>
       </details>
 
-      <div class="verify-history compact"><div class="subsection-title"><h3>Başvurularım</h3><button class="link" data-a="syncVerify">Yenile</button></div>${(D.verifications||[]).length?(D.verifications||[]).map(v=>`<div class="verify-row"><div><b>${esc(VERIFY_TYPES[v.verification_type]||v.verification_type)}</b><small>${esc(verifyCategoryLabel(v.category))} · ${esc(v.document_type)}</small></div><span class="pill ${v.status==='approved'?'good':v.status==='pending'?'amber':''}">${esc(VERIFY_STATUS[v.status]||v.status)}</span></div>`).join(''):'<p class="empty-inline">Henüz belge göndermedin.</p>'}</div>
+      <div class="verify-history compact"><div class="subsection-title"><h3>Başvurularım</h3><button class="link" data-a="syncVerify" data-label>Yenile</button></div>${(D.verifications||[]).length?(D.verifications||[]).map(v=>`<div class="verify-row"><div><b>${esc(VERIFY_TYPES[v.verification_type]||v.verification_type)}</b><small>${esc(verifyCategoryLabel(v.category))} · ${esc(v.document_type)}</small></div><span class="pill ${v.status==='approved'?'good':v.status==='pending'?'amber':''}">${esc(VERIFY_STATUS[v.status]||v.status)}</span></div>`).join(''):'<p class="empty-inline">Henüz belge göndermedin.</p>'}</div>
     </section>
 
     <section class="account-section account-settings">
       <div class="account-section-head"><h2>Hesap & destek</h2><p>Destek, yasal bilgiler ve hesap işlemleri.</p></div>
       ${S.partnerCtx?'<button class="account-menu-row" data-a="partnerPanel"><span class="menu-icon">▦</span><span><b>Kurumsal partner paneli</b><small>Partner performansı ve işler</small></span><i>›</i></button>':''}
       ${S.isAdmin?'<button class="account-menu-row" data-a="admin"><span class="menu-icon">⚙</span><span><b>Yönetici paneli</b><small>Operasyon ve moderasyon</small></span><i>›</i></button>':''}
-      <button class="account-menu-row" data-a="support"><span class="menu-icon">?</span><span><b>Destek merkezi</b><small>Bir sorun bildir veya yardım iste</small></span><i>›</i></button>
+      <button class="account-menu-row" data-a="support"><span class="menu-icon">?</span><span><b data-label>Destek merkezi</b><small>Bir sorun bildir veya yardım iste</small></span><i>›</i></button>
       <button class="account-menu-row" data-a="legal"><span class="menu-icon">§</span><span><b>Yasal bilgiler & gizlilik</b><small>Kullanım ve veri politikaları</small></span><i>›</i></button>
       <button class="account-menu-row danger" data-a="requestDeletion"><span class="menu-icon">×</span><span><b>Hesap silme talebi</b><small>Hesap kapatma sürecini başlat</small></span><i>›</i></button>
     </section>
 
-    <button class="btn block ghost account-logout" data-a="logout">Çıkış yap</button>
+    <button class="btn block ghost account-logout" data-a="logout" data-label>Çıkış yap</button>
     <p class="account-install-note">Tamİşim’i uygulama gibi kullanmak için tarayıcı menüsünden “Ana ekrana ekle” seçeneğini kullanabilirsin.</p>
   </div>`;
 }
 /* müşteri */
 function vList(){
   const popular=['boya','tesisat','elektrik','klima','temizlik','nakliyat','mobilya','oto'];
-  const cats=popular.map(k=>{const v=KAT[k];return `<button class="homecat" data-a="quickCat" data-v="${k}"><span>${iconFor(k)}</span><b>${esc(v.ad)}</b></button>`}).join('');
+  const cats=popular.map(k=>{const v=KAT[k];return `<button class="homecat" data-a="quickCat" data-v="${k}"><span>${iconFor(k)}</span><b>${esc(uiText(v.ad))}</b></button>`}).join('');
   if(S.navSection==='jobs'){
     const jobs=D.mine.length?D.mine.map(l=>ticket(l,{act:chosenQ(l)?'openActive':'open',pill:pillMine(l)})).join(''):'<div class="empty jobs-empty"><span>▤</span><h3>Henüz ilanın yok</h3><p>İlk ilanını ver, uygun uzmanlardan teklifler almaya başla.</p><button class="btn sm" data-a="newIlan">İlk ilanımı ver</button></div>';
-    return `<div class="home-shell customer-home"><section class="myjobs service-page jobs-page" id="myjobs"><div class="home-title"><div><span class="section-kicker">Hesabım</span><h2>İlanlarım</h2></div><button class="btn sm" data-a="newIlan">+ İlan ver</button></div><div class="jobcount">${D.mine.length} ilan</div>${jobs}</section></div>`;
+    return `<div class="home-shell customer-home"><section class="myjobs service-page jobs-page" id="myjobs"><div class="home-title"><div><span class="section-kicker">Hesabım</span><h2 data-label>İlanlarım</h2></div><button class="btn sm" data-a="newIlan">+ İlan ver</button></div><div class="jobcount">${D.mine.length} ilan</div>${jobs}</section></div>`;
   }
   const recent=D.mine.slice(0,3).map(l=>{
     const category=KAT[l.category]?.ad||'İlan';
@@ -1156,7 +1161,7 @@ function vList(){
       <h1>Hoş geldin,<br><em>uzmanın burada.</em></h1><p>İhtiyacını paylaş, gelen teklifleri karşılaştır.</p>
       <button class="welcome-action" data-a="newIlan"><span aria-hidden="true">＋</span> İlan Oluştur <span aria-hidden="true">→</span></button>
     </section>
-    <section class="client-section"><header><h2>İlanlarım</h2><button data-a="navJobs">Tüm ilanlarım →</button></header>
+    <section class="client-section"><header><h2 data-label>İlanlarım</h2><button data-a="navJobs">Tüm ilanlarım →</button></header>
       <div class="client-activity">${recent||'<div class="client-empty"><b>Henüz ilanın yok</b><p>İlk ilanını oluşturduğunda gelen teklifleri buradan takip edebilirsin.</p></div>'}</div>
     </section>
     <section class="client-section client-services"><header><h2>Popüler hizmetler</h2><button data-a="newIlan">Tümünü gör →</button></header>
@@ -1233,19 +1238,19 @@ function vNew(){
     <p>${publishText("Yüklemesi doğrulanamayan fotoğraflar","تعذّر تأكيد رفع الصور التالية")} · ${d.failedPhotos.join(', ')}</p></div>
     <div class="create-actions"><button class="btn ghost" data-a="publish" data-v="skip">${publishText("İlana git","عرض الطلب")}</button>
     <button class="btn" id="pub" data-a="publish" ${canPub(d)&&!S.busy?'':'disabled'}>${publishText("Tekrar dene","أعد المحاولة")}</button></div></section>`;
-  const entries=Object.entries(KAT).filter(([,v])=>!q||v.ad.toLocaleLowerCase('tr-TR').includes(q)||v.grup.toLocaleLowerCase('tr-TR').includes(q)||v.sorunlar.some(x=>x.toLocaleLowerCase('tr-TR').includes(q)));
+  const entries=Object.entries(KAT).filter(([,v])=>!q||uiText(v.ad).toLocaleLowerCase('tr-TR').includes(q)||v.ad.toLocaleLowerCase('tr-TR').includes(q)||v.grup.toLocaleLowerCase('tr-TR').includes(q)||v.sorunlar.some(x=>x.toLocaleLowerCase('tr-TR').includes(q)));
   const groups=[...new Set(entries.map(([,v])=>v.grup))];
-  const cats=groups.map(g=>`<div class="catgroup"><h3>${esc(g)}</h3><div class="cats">${entries.filter(([,v])=>v.grup===g).map(([k,v])=>`<button class="cat" data-a="pickKat" data-v="${k}" aria-pressed="${d.kat===k}"><span class="ico" aria-hidden="true">${iconFor(k)}</span>${esc(v.ad)}</button>`).join('')}</div></div>`).join('');
+  const cats=groups.map(g=>`<div class="catgroup"><h3>${esc(uiText(g))}</h3><div class="cats">${entries.filter(([,v])=>v.grup===g).map(([k,v])=>`<button class="cat" data-a="pickKat" data-v="${k}" aria-pressed="${d.kat===k}"><span class="ico" aria-hidden="true">${iconFor(k)}</span>${esc(uiText(v.ad))}</button>`).join('')}</div></div>`).join('');
   let body='';
-  if(step===1)body=`<div class="field create-card"><span class="stepno">1</span><h2>Ne yaptırmak istiyorsun?</h2><p class="hint">Kategori veya hizmet adıyla ara.</p><input class="in" id="cat-search" value="${esc(S.catSearch)}" placeholder="Örn. boya, su kaçağı, lastik..." autocomplete="off"><div class="catresults">${cats||'<div class="empty">Aramana uygun hizmet bulunamadı.</div>'}</div></div>`;
-  if(step===2)body=`<div class="field create-card step-two-card"><span class="stepno">2</span><h2>Hangi hizmete veya soruna ihtiyacın var?</h2><p class="hint">Birden fazla seçebilirsin.</p><div class="chips">${d.kat?KAT[d.kat].sorunlar.map(x=>`<button class="chip" data-a="toggleSorun" data-v="${esc(x)}" aria-pressed="${d.sorunlar.includes(x)}">${esc(x)}</button>`).join(''):''}</div></div>`;
-  if(step===3)body=`<div class="field create-card step-three-card"><span class="stepno">3</span><label class="lb" for="d-not">${prompt[0]}</label><p class="hint">Açık adresini ve iletişim bilgilerini açıklamaya yazma.</p><textarea class="in" id="d-not" maxlength="500" placeholder="${esc(prompt[1])}">${esc(d.not)}</textarea><span class="lb">Ne zaman gelsin?</span><div class="chips">${ZAMAN.map(z=>`<button class="chip" data-a="zaman" data-v="${z}" aria-pressed="${d.zaman===z}">${z}</button>`).join('')}</div></div>`;
-  if(step===4)body=`<div class="field create-card v1c-final-card"><span class="stepno">4</span><h2>Fotoğraf ekle <small class="optional">İsteğe bağlı</small></h2><p class="hint">En fazla 5 fotoğraf, fotoğraf başına en fazla 8 MB. Fotoğraflarda telefon, açık adres veya kimlik bilgisi paylaşma.</p>${S.user?`<p class="hint">Sayfayı yenilersen fotoğrafları yeniden eklemen gerekir.</p><div class="photo-picker"><label class="uploadbox" for="d-photos">📷 Fotoğraf seç<input id="d-photos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>${d.photos.length?`<div class="photo-grid">${d.photos.map((x,i)=>`<div class="photo-thumb"><img src="${esc(x.preview)}" alt="Seçilen fotoğraf ${i+1}"><button type="button" data-a="removePhoto" data-v="${i}" aria-label="Fotoğrafı kaldır">×</button></div>`).join('')}</div>`:''}</div>`:'<div class="guest-photo-note">Fotoğrafları giriş yaptıktan sonra ekleyebilirsin. Taslağın kaybolmayacak.</div>'}</div>`;
-  if(step===5){const districts=districtsFor(d.city);body=`<div class="field create-card v1c-final-card location-card"><span class="stepno">5</span><h2>Nerede?</h2><p class="hint">İl ve ilçe standart listeden seçilir; mahalle isteğe bağlıdır.</p><div class="field two"><div><label class="lb" for="d-city">İl</label><select class="in" id="d-city"><option value="">İl seç</option>${ILLER.map(x=>`<option value="${esc(x)}" ${d.city===x?'selected':''}>${esc(x)}</option>`).join('')}</select></div><div><label class="lb" for="d-district">İlçe</label><select class="in" id="d-district" ${d.city?'':'disabled'}><option value="">İlçe seç</option>${districts.map(x=>`<option value="${esc(x)}" ${d.district===x?'selected':''}>${esc(x)}</option>`).join('')}</select></div><div><label class="lb" for="d-neighborhood">Mahalle <small class="optional">İsteğe bağlı</small></label><input class="in" id="d-neighborhood" maxlength="100" value="${esc(d.neighborhood)}" placeholder="Örn. Güzelyalı" autocomplete="address-level3"></div></div></div>`}
-  if(step===6)body=`<div class="field create-card v1c-final-card review-card"><span class="stepno">6</span><h2>Kontrol et ve yayınla</h2><div class="create-review"><div class="create-review-row"><small>Hizmet</small><b>${esc(KAT[d.kat]?.ad||'—')} · ${esc(d.sorunlar.join(', '))}</b></div><div class="create-review-row"><small>Detay ve zaman</small><b>${esc(d.not)} · ${esc(d.zaman)}</b></div><div class="create-review-row"><small>Konum</small><b>${esc([d.neighborhood,d.district,d.city].filter(Boolean).join(', '))}</b></div><div class="create-review-row"><small>Fotoğraf</small><b>${S.user?d.photos.length+' fotoğraf':`Girişten sonra eklenebilir`}</b></div></div></div>${draftExpertPreview(d)}`;
-  const nextLabel=step===5?'Kontrol et':step===6?'':'Devam';
-  const actions=step===6?`<div class="create-actions"><button class="btn ghost" data-a="createPrev">Geri</button>${S.user?`<button class="btn" id="pub" data-a="publish" ${canPub(d)&&!S.busy?'':'disabled'}>İlanı yayınla</button>`:'<button class="btn" data-a="draftAuth">Giriş yap ve ilanı yayınla</button>'}</div>`:`<div class="create-actions ${step===1?'single':''}">${step>1?'<button class="btn ghost" data-a="createPrev">Geri</button>':''}<button class="btn" data-a="createNext">${nextLabel}</button></div>`;
-  return `<section class="create-flow" data-step="${step}"><div class="create-topbar"><button class="link" data-a="cancelDraft" aria-label="${S.user?'İlanlarıma dön':'Ana sayfaya dön'}">←</button><span>Yeni ilan</span></div><div class="create-progress-row"><div class="create-progress">${[1,2,3,4,5,6].map(n=>`<span class="${n<=step?'on':''}"></span>`).join('')}</div><div class="create-progress-meta"><span>Adım ${step}/6</span><span class="sr-only">${6-step} adım kaldı</span></div></div><div class="create-head"><h1>İşini birkaç adımda anlat</h1><p>Her adımda yalnız gerekli bilgiyi isteyeceğiz.</p></div>${S.user&&d.photosNeedReselection?'<p class="hint" role="status">Seçtiğin fotoğraflar korunamadı. Lütfen yeniden ekle.</p>':''}${body}${actions}</section>`;
+  if(step===1)body=`<div class="field create-card"><span class="stepno">1</span><h2 data-label>Ne yaptırmak istiyorsun?</h2><p class="hint" data-label>Kategori veya hizmet adıyla ara.</p><input class="in" id="cat-search" value="${esc(S.catSearch)}" placeholder="Örn. boya, su kaçağı, lastik..." autocomplete="off"><div class="catresults">${cats||'<div class="empty" data-label>Aramana uygun hizmet bulunamadı.</div>'}</div></div>`;
+  if(step===2)body=`<div class="field create-card step-two-card"><span class="stepno">2</span><h2 data-label>Hangi hizmete veya soruna ihtiyacın var?</h2><p class="hint" data-label>Birden fazla seçebilirsin.</p><div class="chips">${d.kat?KAT[d.kat].sorunlar.map(x=>`<button class="chip" data-a="toggleSorun" data-v="${esc(x)}" aria-pressed="${d.sorunlar.includes(x)}">${esc(x)}</button>`).join(''):''}</div></div>`;
+  if(step===3)body=`<div class="field create-card step-three-card"><span class="stepno">3</span><label class="lb" for="d-not">${prompt[0]}</label><p class="hint" data-label>Açık adresini ve iletişim bilgilerini açıklamaya yazma.</p><textarea class="in" id="d-not" maxlength="500" placeholder="${esc(prompt[1])}">${esc(d.not)}</textarea><span class="lb" data-label>Ne zaman gelsin?</span><div class="chips">${ZAMAN.map(z=>`<button class="chip" data-a="zaman" data-v="${z}" aria-pressed="${d.zaman===z}">${z}</button>`).join('')}</div></div>`;
+  if(step===4)body=`<div class="field create-card v1c-final-card"><span class="stepno">4</span><h2>Fotoğraf ekle <small class="optional" data-label>İsteğe bağlı</small></h2><p class="hint" data-label>En fazla 5 fotoğraf, fotoğraf başına en fazla 8 MB. Fotoğraflarda telefon, açık adres veya kimlik bilgisi paylaşma.</p>${S.user?`<p class="hint">Sayfayı yenilersen fotoğrafları yeniden eklemen gerekir.</p><div class="photo-picker"><label class="uploadbox" for="d-photos">📷 Fotoğraf seç<input id="d-photos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>${d.photos.length?`<div class="photo-grid">${d.photos.map((x,i)=>`<div class="photo-thumb"><img src="${esc(x.preview)}" alt="Seçilen fotoğraf ${i+1}"><button type="button" data-a="removePhoto" data-v="${i}" aria-label="Fotoğrafı kaldır">×</button></div>`).join('')}</div>`:''}</div>`:'<div class="guest-photo-note">Fotoğrafları giriş yaptıktan sonra ekleyebilirsin. Taslağın kaybolmayacak.</div>'}</div>`;
+  if(step===5){const districts=districtsFor(d.city);body=`<div class="field create-card v1c-final-card location-card"><span class="stepno">5</span><h2 data-label>Nerede?</h2><p class="hint">İl ve ilçe standart listeden seçilir; mahalle isteğe bağlıdır.</p><div class="field two"><div><label class="lb" for="d-city" data-label>İl</label><select class="in" id="d-city"><option value="" data-label>İl seç</option>${ILLER.map(x=>`<option value="${esc(x)}" ${d.city===x?'selected':''}>${esc(x)}</option>`).join('')}</select></div><div><label class="lb" for="d-district" data-label>İlçe</label><select class="in" id="d-district" ${d.city?'':'disabled'}><option value="" data-label>İlçe seç</option>${districts.map(x=>`<option value="${esc(x)}" ${d.district===x?'selected':''}>${esc(x)}</option>`).join('')}</select></div><div><label class="lb" for="d-neighborhood">Mahalle <small class="optional" data-label>İsteğe bağlı</small></label><input class="in" id="d-neighborhood" maxlength="100" value="${esc(d.neighborhood)}" placeholder="Örn. Güzelyalı" autocomplete="address-level3"></div></div></div>`}
+  if(step===6)body=`<div class="field create-card v1c-final-card review-card"><span class="stepno">6</span><h2 data-label>Kontrol et ve yayınla</h2><div class="create-review"><div class="create-review-row"><small data-label>Hizmet</small><b>${esc(KAT[d.kat]?.ad||'—')} · ${esc(d.sorunlar.join(', '))}</b></div><div class="create-review-row"><small data-label>Detay ve zaman</small><b>${esc(d.not)} · ${esc(d.zaman)}</b></div><div class="create-review-row"><small data-label>Konum</small><b>${esc([d.neighborhood,d.district,d.city].filter(Boolean).join(', '))}</b></div><div class="create-review-row"><small data-label>Fotoğraf</small><b>${S.user?d.photos.length+' fotoğraf':`Girişten sonra eklenebilir`}</b></div></div></div>${draftExpertPreview(d)}`;
+  const nextLabel=step===5?uiText('Kontrol et'):step===6?'':uiText('Devam');
+  const actions=step===6?`<div class="create-actions"><button class="btn ghost" data-a="createPrev" data-label>Geri</button>${S.user?`<button class="btn" id="pub" data-a="publish" ${canPub(d)&&!S.busy?'':'disabled'} data-label>İlanı yayınla</button>`:'<button class="btn" data-a="draftAuth" data-label>Giriş yap ve ilanı yayınla</button>'}</div>`:`<div class="create-actions ${step===1?'single':''}">${step>1?'<button class="btn ghost" data-a="createPrev" data-label>Geri</button>':''}<button class="btn" data-a="createNext">${nextLabel}</button></div>`;
+  return `<section class="create-flow" data-step="${step}"><div class="create-topbar"><button class="link" data-a="cancelDraft" aria-label="${S.user?'İlanlarıma dön':'Ana sayfaya dön'}">←</button><span data-label>Yeni ilan</span></div><div class="create-progress-row"><div class="create-progress">${[1,2,3,4,5,6].map(n=>`<span class="${n<=step?'on':''}"></span>`).join('')}</div><div class="create-progress-meta"><span>${uiText('Adım')} ${step}/6</span><span class="sr-only">${6-step} ${uiText('adım kaldı')}</span></div></div><div class="create-head"><h1 data-label>İşini birkaç adımda anlat</h1><p data-label>Her adımda yalnız gerekli bilgiyi isteyeceğiz.</p></div>${S.user&&d.photosNeedReselection?'<p class="hint" role="status">Seçtiğin fotoğraflar korunamadı. Lütfen yeniden ekle.</p>':''}${body}${actions}</section>`;
 }
 function quoteSuitability(q,l,offers){
   const p=prof(q.pro),s=stat(q.pro);
@@ -1281,9 +1286,9 @@ function vDetail(){
   const all=qsOf(l.id),n=all.length;
   const ch=chosenQ(l);
   const listingTitle=ch?'Seçilen teklif':n?'Tekliflerini karşılaştır':'Teklif bekleniyor';
-  let h=`<header class="offers-top"><button class="offers-back" data-a="back" aria-label="İlanlarıma dön">←</button><h1>Gelen teklifler</h1><span>${n} teklif</span></header>
-  <details class="offers-listing"><summary><strong>${listingTitle}</strong><span>İlan detayları</span></summary>${ticket(l,{pill:pillMine(l)})}${ch?`<button class="btn block" data-a="openActive" data-v="${l.id}">Aktif işim</button>`:''}</details>`;
-  h+=(l.status==='open'&&n>1?`<div class="seg small offers-sort" role="group" aria-label="Sırala"><button data-a="sort" data-v="uygun" aria-pressed="${S.sort==='uygun'}">Sana uygun</button><button data-a="sort" data-v="fiyat" aria-pressed="${S.sort==='fiyat'}">En ucuz</button><button data-a="sort" data-v="puan" aria-pressed="${S.sort==='puan'}">En yüksek puan</button></div>`:'');
+  let h=`<header class="offers-top"><button class="offers-back" data-a="back" aria-label="İlanlarıma dön">←</button><h1 data-label>Gelen teklifler</h1><span>${n} teklif</span></header>
+  <details class="offers-listing"><summary><strong>${listingTitle}</strong><span data-label>İlan detayları</span></summary>${ticket(l,{pill:pillMine(l)})}${ch?`<button class="btn block" data-a="openActive" data-v="${l.id}" data-label>Aktif işim</button>`:''}</details>`;
+  h+=(l.status==='open'&&n>1?`<div class="seg small offers-sort" role="group" aria-label="Sırala"><button data-a="sort" data-v="uygun" aria-pressed="${S.sort==='uygun'}" data-label>Sana uygun</button><button data-a="sort" data-v="fiyat" aria-pressed="${S.sort==='fiyat'}" data-label>En ucuz</button><button data-a="sort" data-v="puan" aria-pressed="${S.sort==='puan'}" data-label>En yüksek puan</button></div>`:'');
   if(!n)h+='<div class="wait"><span class="dot"></span>Uzmanlar ilanını inceliyor. Teklifler gelince burada görünecek.</div>';
   const rt=q=>Number(stat(q.pro).rating)||0;
   const suitability=new Map(all.map(q=>[q.id,quoteSuitability(q,l,all)]));
@@ -1340,8 +1345,8 @@ function vExpertOnboarding(){
   const editing=expertReady(S.profile||{});
   return `<section class="service-page account-section expert-onboarding">
     <div class="account-section-head"><div><span>✓</span><h2>${editing?'Uzman profilini düzenle':'Uzman profilini tamamla'}</h2></div><p>Kategori ve şehir yeni iş yetkini belirler. İlçeler yalnızca yakın iş önceliği ve bildirimler içindir.</p></div>
-    <div class="field"><label class="lb">Hizmet kategorileri</label><div class="chips">${Object.entries(KAT).map(([k,v])=>`<button type="button" class="chip" data-a="toggleExpertCategory" data-v="${k}" aria-pressed="${d.categories.includes(k)}">${esc(v.ad)}</button>`).join('')}</div><p class="hint">Bir veya birden fazla kategori seçebilirsin.</p></div>
-    <div class="field two"><div><label class="lb" for="expert-city">Hizmet verdiğin şehir</label><select class="in" id="expert-city"><option value="">İl seç</option>${ILLER.map(x=>`<option value="${esc(x)}" ${d.city===x?'selected':''}>${esc(x)}</option>`).join('')}</select></div>
+    <div class="field"><label class="lb">Hizmet kategorileri</label><div class="chips">${Object.entries(KAT).map(([k,v])=>`<button type="button" class="chip" data-a="toggleExpertCategory" data-v="${k}" aria-pressed="${d.categories.includes(k)}">${esc(uiText(v.ad))}</button>`).join('')}</div><p class="hint">Bir veya birden fazla kategori seçebilirsin.</p></div>
+    <div class="field two"><div><label class="lb" for="expert-city">Hizmet verdiğin şehir</label><select class="in" id="expert-city"><option value="" data-label>İl seç</option>${ILLER.map(x=>`<option value="${esc(x)}" ${d.city===x?'selected':''}>${esc(x)}</option>`).join('')}</select></div>
     <div><label class="lb" for="expert-districts">Tercih ettiğin ilçeler</label><input class="in" id="expert-districts" maxlength="400" value="${esc(d.districts)}" placeholder="Mezitli, Yenişehir"><p class="hint">İsteğe bağlıdır. İlçe dışında da aynı şehirde teklif verebilirsin.</p></div></div>
     <div class="field"><label class="lb" for="expert-title">Uzmanlık başlığı</label><input class="in" id="expert-title" maxlength="100" value="${esc(d.title)}" placeholder="Örn. Klima ve soğutma uzmanı"></div>
     <div class="field"><label class="lb" for="expert-bio">Kısa açıklama</label><textarea class="in" id="expert-bio" maxlength="600" placeholder="Deneyimini ve çalışma şeklini kısaca anlat.">${esc(d.bio)}</textarea></div>
@@ -1366,7 +1371,7 @@ function expertJobCard(l,status,kind,price,action,thread=''){
       <div class="expert-job-numbers">${count!=null?`<small>${esc(count)} teklif</small>`:''}${price?`<strong>${esc(price)}</strong>`:''}</div>
     </div>
     <div class="expert-job-actions">
-      <details><summary>İlanı incele</summary><div class="expert-job-description">
+      <details><summary data-label>İlanı incele</summary><div class="expert-job-description">
         ${l.note?`<p>${esc(l.note)}</p>`:'<p>İlan açıklaması eklenmemiş.</p>'}
         ${photos}
         ${l.created_at?`<small>Yayınlandı: ${esc(ago(l.created_at))}</small>`:''}
@@ -1380,12 +1385,12 @@ function expertJobCard(l,status,kind,price,action,thread=''){
 function vUsta(){
   const pp=S.profile||{},ready=expertReady(pp),isOpen=S.tab==='acik';
   const tabs=`<div class="expert-panel-tabs" role="group" aria-label="Uzman paneli görünümleri">
-    <button data-a="tab" data-v="acik" aria-pressed="${isOpen}">Yeni işler</button>
-    <button data-a="tab" data-v="teklifler" aria-pressed="${!isOpen}">Tekliflerim</button>
+    <button data-a="tab" data-v="acik" aria-pressed="${isOpen}" data-label>Yeni işler</button>
+    <button data-a="tab" data-v="teklifler" aria-pressed="${!isOpen}" data-label>Tekliflerim</button>
   </div>`;
   const panel=content=>`<section class="expert-panel">
-    <header class="expert-panel-head"><div><h1>Uzman iş paneli</h1>${pp.service_city?`<p>${esc(pp.service_city)}</p>`:''}</div>
-    ${ready?'<button data-a="editExpert">Profili düzenle</button>':''}</header>
+    <header class="expert-panel-head"><div><h1 data-label>Uzman iş paneli</h1>${pp.service_city?`<p>${esc(pp.service_city)}</p>`:''}</div>
+    ${ready?'<button data-a="editExpert" data-label>Profili düzenle</button>':''}</header>
     ${tabs}${content}
   </section>`;
   const empty=(title,description)=>`<div class="expert-panel-empty"><h3>${title}</h3><p>${description}</p></div>`;
@@ -1393,13 +1398,13 @@ function vUsta(){
   if(isOpen){
     if(!ready||S.expertEditing)return panel(vExpertOnboarding());
     const filters=`<div class="expert-panel-filters" role="group" aria-label="Hizmet kategorisi">
-      <button data-a="filter" data-v="hepsi" aria-pressed="${S.filter==='hepsi'}">Hepsi</button>
+      <button data-a="filter" data-v="hepsi" aria-pressed="${S.filter==='hepsi'}" data-label>Hepsi</button>
       ${(pp.service_categories||[]).map(k=>`<button data-a="filter" data-v="${esc(k)}" aria-pressed="${S.filter===k}">${esc(KAT[k]?.ad||k)}</button>`).join('')}
     </div>`;
     const list=D.open.filter(l=>!D.blocks.includes(l.owner)&&(S.filter==='hepsi'||l.category===S.filter)&&locationMatch(l,pp));
     const cards=rows=>rows.map(l=>{
       const my=myQuote(l.id);
-      const action=my?'':`<button class="expert-panel-cta" data-a="quote" data-v="${l.id}">Teklif ver</button>`;
+      const action=my?'':`<button class="expert-panel-cta" data-a="quote" data-v="${l.id}" data-label>Teklif ver</button>`;
       return expertJobCard(l,my?'Teklif gönderildi':'Teklife açık',my?'waiting':'available',my?tl(my.price):'',action);
     }).join('');
     const districts=pp.service_districts||[];
@@ -1455,16 +1460,16 @@ function vActiveJob(){
   const primary=flow?.action||(review?jump('job-review',customer&&!D.reviews[l.id]?'Uzmanı değerlendir':'Değerlendirmeyi gör'):appointmentIsPrimary?appointmentLink('Randevu detaylarını gör'):jump('job-record','İş detaylarını gör'));
   const payment=choice?paymentPlan(l,q,choice,customer?'customer':'pro'):customer?paymentChoicePanel(l,q):'';
   return `<section class="active-job">
-    <header class="job-bar"><button type="button" data-a="back" aria-label="Geri dön">←</button><h1>Aktif işim</h1></header>
+    <header class="job-bar"><button type="button" data-a="back" aria-label="Geri dön">←</button><h1 data-label>Aktif işim</h1></header>
     <div class="job-cover">${cover?`<img src="${esc(cover.url)}" alt="İlana eklenen iş fotoğrafı">`:''}<span>${esc(status)}</span></div>
     <div class="job-main">
       <header class="job-title"><h2>${esc(title)}</h2><p>${esc(locText(l))}</p></header>
       ${flow?`<div class="workflow-steps job-progress" aria-label="İş ilerlemesi">${flow.steps}</div>`:''}
       <section class="job-person${customer?'':' job-person--expert'}"><div class="job-identity">${expert?.name?`<span class="job-avatar" aria-hidden="true">${esc(initials(expert.name))}</span>`:''}
         <div><small>${customer?'Seçilen uzman':'Uzman profilin'}</small><h3>${esc(expert?.name||'Profil bilgisi bulunmuyor')}</h3></div></div>
-        <div class="job-contact">${expert?`<details><summary>Profili gör</summary>${proCard(q.pro)}</details>`:''}
+        <div class="job-contact">${expert?`<details><summary data-label>Profili gör</summary>${proCard(q.pro)}</details>`:''}
         ${customer?jump('job-chat',canChat?'Mesaj yaz':'Mesajları gör'):''}</div></section>
-      ${customer?'':`<section class="job-customer" aria-label="Müşteri iletişimi"><div><h3>Müşteri</h3>${clientName?`<p>${esc(clientName)}</p>`:''}</div><div class="job-contact">${jump('job-chat',canChat?'Müşteriye yaz':'Mesajları gör')}</div></section>`}
+      ${customer?'':`<section class="job-customer" aria-label="Müşteri iletişimi"><div><h3 data-label>Müşteri</h3>${clientName?`<p>${esc(clientName)}</p>`:''}</div><div class="job-contact">${jump('job-chat',canChat?'Müşteriye yaz':'Mesajları gör')}</div></section>`}
       <dl class="job-facts">${facts.filter(([,value])=>value).map(([label,value])=>`<div><dt>${label==='Randevu'&&canViewAppointment&&!appointmentIsPrimary?appointmentLink('Randevu detayları','job-appointment-link'):label}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>
       <div class="job-primary">${primary}</div>
       ${review?`<section id="job-review" tabindex="-1">${review}</section>`:''}
@@ -1472,7 +1477,7 @@ function vActiveJob(){
       <div id="job-chat" tabindex="-1">${chatBox(l,customer?prof(q.pro).name:clientName,canChat)}</div>
       ${preselectionThread(q,l)}
       <section id="job-record" tabindex="-1">${agreementCard(l)}${ticket(l)}${cleanQuoteNote(q)?`<p>${esc(cleanQuoteNote(q))}</p>`:''}${q.eta?`<p>Teklifteki zaman: ${esc(q.eta)}</p>`:''}
-      ${customer?`<button class="btn ghost" data-a="open" data-v="${l.id}">Gelen teklifleri gör</button>`:''}</section>
+      ${customer?`<button class="btn ghost" data-a="open" data-v="${l.id}" data-label>Gelen teklifleri gör</button>`:''}</section>
     </div></section>`;
 }
 function vQuote(){
@@ -1503,20 +1508,20 @@ function vQuote(){
   const partner=l.partner_id&&D.partners[l.partner_id];
   const photos=photoStrip(l.id,true);
   return `<section class="quote-form">
-    <header class="quote-form-bar"><button type="button" data-a="cancelQuote" aria-label="İlanlara dön">←</button><h1>Teklif hazırla</h1></header>
+    <header class="quote-form-bar"><button type="button" data-a="cancelQuote" aria-label="İlanlara dön">←</button><h1 data-label>Teklif hazırla</h1></header>
     <article class="quote-form-summary">
       <div class="quote-form-listing"><span class="quote-form-icon" aria-hidden="true">${iconFor(l.category)}</span>
         <div><small>${esc(service)}</small><h2>${esc((l.problems||[]).join(', ')||service)}</h2></div>
       </div>
       <div class="quote-form-meta"><span>${esc(locText(l))}</span>${l.when_text?`<span>${esc(l.when_text)}</span>`:''}</div>
       ${l.note?`<p>${esc(l.note)}</p>`:''}
-      ${photos?`<details><summary>İlan fotoğrafları</summary>${photos}</details>`:''}
+      ${photos?`<details><summary data-label>İlan fotoğrafları</summary>${photos}</details>`:''}
       ${partner?`<small>${esc(partner.name)}</small>`:''}
     </article>
     <fieldset id="quote-fields" class="quote-form-fields" aria-label="Teklif bilgileri">
       <p class="quote-form-guide">${esc(copy.intro)}</p>
       <div class="quote-form-terms">
-        <div><label class="lb" for="q-fiyat">Fiyatın (₺)</label>
+        <div><label class="lb" for="q-fiyat" data-label>Fiyatın (₺)</label>
           <input class="in" id="q-fiyat" type="text" inputmode="numeric" autocomplete="off" required aria-describedby="quote-price-error" placeholder="Örn. 900" value="${esc(S.q.fiyat)}">
           <span id="quote-price-error" class="quote-form-error" hidden>TL olarak pozitif bir tam sayı gir.</span>
         </div>
@@ -1525,14 +1530,14 @@ function vQuote(){
         </div>
       </div>
       <div class="quote-form-note">
-        <div><label class="lb" for="q-not">Teklif notu</label><span id="quote-note-count" aria-hidden="true">${S.q.not.length}/500</span></div>
+        <div><label class="lb" for="q-not" data-label>Teklif notu</label><span id="quote-note-count" aria-hidden="true">${S.q.not.length}/500</span></div>
         <textarea class="in" id="q-not" maxlength="500" aria-description="En fazla 500 karakter" placeholder="${esc(copy.note)}">${esc(S.q.not)}</textarea>
       </div>
       <section class="quote-form-payment">
         <div class="quote-form-payment-title">
-          <div><h2>Ödeme şekli</h2><small>En az bir yöntem seç</small></div>
+          <div><h2 data-label>Ödeme şekli</h2><small>En az bir yöntem seç</small></div>
           <details class="quote-form-payment-info">
-            <summary>Ödeme koşulları</summary>
+            <summary data-label>Ödeme koşulları</summary>
             <dl>${Object.values(PAYMENTS).map(p=>`<dt>${esc(p.label)}</dt><dd>${esc(p.desc)}</dd>`).join('')}</dl>
           </details>
         </div>
@@ -1630,7 +1635,7 @@ function vPartnerPanel(){
   const money=`<div class="field partner-portal-money"><h2>Finans özeti</h2><div class="partner-volume"><span>İş hacmi</span><b>${tl(d.gross_volume||0)}</b></div><div><span>Toplam indirim</span><b>${tl(d.discount_total||0)}</b></div><div><span>Tahmini Tamİşim komisyonu</span><b>${tl(d.commission_estimate||0)}</b></div><div><span>Partner kampanya katkısı</span><b>${tl(d.partner_promo_contribution||0)}</b></div></div>`;
   const rows=jobs.map(j=>`<article class="quote partner-job"><div class="qhead">${iconFor(j.category)}<div><h3>${esc((j.problems||[]).join(', ')||verifyCategoryLabel(j.category))}</h3><p class="muted small">${esc(j.external_order_ref||'Referans yok')} · ${esc([j.district,j.city].filter(Boolean).join(', '))}</p></div><span class="pill ${j.status==='done'?'good':j.status==='chosen'?'amber':''}">${j.status==='done'?'Tamamlandı':j.status==='chosen'?'Uzman seçildi':'Açık'}</span></div><div class="partner-job-meta"><span>${j.chosen_price?tl(j.chosen_price):'—'}</span>${Number(j.discount_amount)>0?`<span>İndirim: -${tl(j.discount_amount)}</span>`:''}</div></article>`).join('');
   const partnerRow=(D.partners||{})[x.partner_id]||{};
-  return `<div class="service-page partner-page"><button class="partner-back" data-a="closePartnerPanel"><span class="partner-back-ico">←</span><span><b>Hesabıma dön</b><small>Profil ve hesap ayarlarına geri git</small></span></button><div class="pagehead partner-pagehead"><div><span class="section-kicker">Kurumsal partner</span><h1>${esc(x.partner_name||'Partner paneli')}</h1><p>@${esc(x.partner_slug||'')} · ${esc(x.member_role||'viewer')}</p><div class="partner-category-badges panel">${partnerCategoryBadges(partnerRow)}</div></div><span class="company-symbol">${symbol('M5 21V3h14v18h-5v-5h-4v5ZM8 7h1m5 0h1m-7 4h1m5 0h1')}</span><button class="btn ghost sm" data-a="partnerRefresh">${symbol('M20 5v6h-6m5-2a8 8 0 1 0 0 7')} Yenile</button></div>${cards}${money}<h2>Yönlendirilen işler</h2>${rows||'<div class="empty">Henüz partner işi yok.</div>'}</div>`;
+  return `<div class="service-page partner-page"><button class="partner-back" data-a="closePartnerPanel"><span class="partner-back-ico">←</span><span><b>Hesabıma dön</b><small>Profil ve hesap ayarlarına geri git</small></span></button><div class="pagehead partner-pagehead"><div><span class="section-kicker" data-label>Kurumsal partner</span><h1>${esc(x.partner_name||'Partner paneli')}</h1><p>@${esc(x.partner_slug||'')} · ${esc(x.member_role||'viewer')}</p><div class="partner-category-badges panel">${partnerCategoryBadges(partnerRow)}</div></div><span class="company-symbol">${symbol('M5 21V3h14v18h-5v-5h-4v5ZM8 7h1m5 0h1m-7 4h1m5 0h1')}</span><button class="btn ghost sm" data-a="partnerRefresh">${symbol('M20 5v6h-6m5-2a8 8 0 1 0 0 7')} Yenile</button></div>${cards}${money}<h2>Yönlendirilen işler</h2>${rows||'<div class="empty">Henüz partner işi yok.</div>'}</div>`;
 }
 async function loadPartnerPanel(){
     const current=sessionGuard();
@@ -1643,7 +1648,7 @@ async function loadPartnerPanel(){
 function vNotifications(){
   const ns=D.notifications||[], unread=ns.filter(n=>!n.read_at).length;
   const rows=ns.map(n=>`<article class="notif notif-card ${n.read_at?'':'unread'}"><div class="notif-dot">${n.read_at?'✓':'•'}</div><div class="notif-content"><div class="notif-title"><h3>${esc(n.title)}</h3><span>${ago(n.created_at)}</span></div><p>${esc(n.body)}</p>${n.listing_id?`<button class="notif-link" data-a="openNotification" data-v="${n.id}">İlanı görüntüle →</button>`:''}</div></article>`).join('');
-  return `<div class="service-page notifications-page"><button class="page-back" data-a="closeNotifications">← Ana sayfaya dön</button><div class="notification-head"><div><span class="section-kicker">Tamİşim</span><h1>Bildirimler</h1><p>${unread?unread+' okunmamış bildirimin var.':'Yeni bildirimin bulunmuyor.'}</p></div>${unread?'<button class="btn ghost sm" data-a="readAll">Tümünü okundu yap</button>':''}</div><div class="notification-list">${rows||'<div class="empty notif-empty"><span>🔔</span><h3>Şimdilik sessiz</h3><p>Yeni teklif, mesaj ve iş gelişmeleri burada görünecek.</p></div>'}</div></div>`;
+  return `<div class="service-page notifications-page"><button class="page-back" data-a="closeNotifications">← Ana sayfaya dön</button><div class="notification-head"><div><span class="section-kicker">Tamİşim</span><h1 data-label>Bildirimler</h1><p>${unread?unread+' okunmamış bildirimin var.':'Yeni bildirimin bulunmuyor.'}</p></div>${unread?'<button class="btn ghost sm" data-a="readAll">Tümünü okundu yap</button>':''}</div><div class="notification-list">${rows||'<div class="empty notif-empty"><span>🔔</span><h3>Şimdilik sessiz</h3><p>Yeni teklif, mesaj ve iş gelişmeleri burada görünecek.</p></div>'}</div></div>`;
 }
 
 /* ---------- çizim ---------- */
@@ -1689,12 +1694,12 @@ function render(){
   <div class="sk-section"><div class="sk-line sk-heading"></div><div class="sk-grid"><span></span><span></span><span></span><span></span></div></div>
   <p class="sk-status"><i></i> Tamİşim hazırlanıyor…</p>
 </section>`;
-  else if(S.bootError)h='<div class="fatal-state service-page"><div class="fatal-icon">!</div><h1>Bağlantı kurulamadı</h1><p>'+esc(S.bootError)+'</p><button class="btn" data-a="retryBoot">Tekrar dene</button></div>';
-  else if(S.recovery)h='<section class="service-page recovery-page"><div class="pagehead"><h1>Yeni şifre belirle</h1></div><p class="lede">Hesabın için yeni bir şifre oluştur.</p><div class="field"><label class="lb" for="au-pass">Yeni şifre</label><input class="in" id="au-pass" type="password" autocomplete="new-password" placeholder="En az 8 karakter" value="'+esc(S.auth.pass)+'"></div>'+(S.authErr?'<div class="err" role="alert">'+esc(S.authErr)+'</div>':'')+'<button class="btn block" data-a="setNewPass">Şifreyi güncelle</button></section>';
+  else if(S.bootError)h='<div class="fatal-state service-page"><div class="fatal-icon">!</div><h1 data-label>Bağlantı kurulamadı</h1><p>'+esc(S.bootError)+'</p><button class="btn" data-a="retryBoot" data-label>Tekrar dene</button></div>';
+  else if(S.recovery)h='<section class="service-page recovery-page"><div class="pagehead"><h1 data-label>Yeni şifre belirle</h1></div><p class="lede">Hesabın için yeni bir şifre oluştur.</p><div class="field"><label class="lb" for="au-pass">Yeni şifre</label><input class="in" id="au-pass" type="password" autocomplete="new-password" placeholder="En az 8 karakter" value="'+esc(S.auth.pass)+'"></div>'+(S.authErr?'<div class="err" role="alert">'+esc(S.authErr)+'</div>':'')+'<button class="btn block" data-a="setNewPass">Şifreyi güncelle</button></section>';
   else if(S.page==='support')h=vSupport();
   else if(S.page==='legal')h=vLegal();
   else if(!S.user)h=S.guestAuth?vAuth():(S.view==='new'&&S.draft?vNew():vGuest());
-  else if((S.profile||{}).account_status==='suspended')h='<div class="service-page"><div class="pagehead"><h1>Hesap askıya alındı</h1></div><p class="lede">Bu hesap moderasyon nedeniyle geçici olarak kısıtlandı.</p><button class="btn ghost" data-a="logout">Çıkış yap</button></div>';
+  else if((S.profile||{}).account_status==='suspended')h='<div class="service-page"><div class="pagehead"><h1>Hesap askıya alındı</h1></div><p class="lede">Bu hesap moderasyon nedeniyle geçici olarak kısıtlandı.</p><button class="btn ghost" data-a="logout" data-label>Çıkış yap</button></div>';
   else if(S.page==='account')h=vAccount();
   else if(S.page==='notifications')h=vNotifications();
   else if(S.page==='experts')h=vExperts();
@@ -1714,16 +1719,16 @@ function render(){
   if(qm&&mb&&mt){
     const nm=(S.profile&&S.profile.name)||S.user&&S.user.email||'Kullanıcı';
     qm.innerHTML=`<div class="quick-menu-user"><div class="quick-menu-avatar">${esc(initials(nm))}</div><div><b>${esc(nm)}</b><small>${S.role==='usta'?'Uzman görünümü':'Müşteri görünümü'}</small></div></div>
-      <button class="quick-menu-primary" data-a="newIlan"><span>＋</span><div><b>Yeni ilan oluştur</b><small>Uzmanlardan teklif almaya başla</small></div><i>→</i></button>
+      <button class="quick-menu-primary" data-a="newIlan"><span>＋</span><div><b data-label>Yeni ilan oluştur</b><small>Uzmanlardan teklif almaya başla</small></div><i>→</i></button>
       <div class="quick-menu-list">
-        <button data-a="account"><span class="qm-ico">○</span><div><b>Profilim</b><small>Bilgiler, doğrulama ve hesap</small></div><i>›</i></button>
+        <button data-a="account"><span class="qm-ico">○</span><div><b data-label>Profilim</b><small>Bilgiler, doğrulama ve hesap</small></div><i>›</i></button>
         <button data-a="experts"><span class="qm-ico">✦</span><div><b>Uzmanları keşfet</b><small>Hizmet alanlarına göre profiller</small></div><i>›</i></button>
-        <button data-a="navJobs"><span class="qm-ico">▤</span><div><b>İlanlarım</b><small>İlan ve teklif durumlarını gör</small></div><i>›</i></button>
-        <button data-a="support"><span class="qm-ico">?</span><div><b>Yardım & destek</b><small>Destek talebi oluştur</small></div><i>›</i></button>
+        <button data-a="navJobs"><span class="qm-ico">▤</span><div><b data-label>İlanlarım</b><small>İlan ve teklif durumlarını gör</small></div><i>›</i></button>
+        <button data-a="support"><span class="qm-ico">?</span><div><b data-label>Yardım & destek</b><small>Destek talebi oluştur</small></div><i>›</i></button>
         ${S.partnerCtx?'<button data-a="partnerPanel"><span class="qm-ico">▦</span><div><b>Partner paneli</b><small>Kurumsal işler ve performans</small></div><i>›</i></button>':''}
         ${S.isAdmin?'<button data-a="admin"><span class="qm-ico">⚙</span><div><b>Yönetici paneli</b><small>Operasyon ve moderasyon</small></div><i>›</i></button>':''}
       </div>
-      <button class="quick-menu-logout" data-a="logout">Çıkış yap</button>`;
+      <button class="quick-menu-logout" data-a="logout" data-label>Çıkış yap</button>`;
     qm.hidden=!signed||!S.menuOpen;mb.hidden=!signed||!S.menuOpen;mt.setAttribute('aria-expanded',String(!!S.menuOpen));
   }
   const bn=$('#bottomnav');if(bn){if(window.scrollY<90)bn.classList.remove('nav-hidden');const topLevel=signed&&S.page!=='admin'&&((S.page==='main'&&((S.role==='musteri'&&S.view==='list')||(S.role==='usta'&&S.view==='list'&&!S.quoteFor)))||S.page==='notifications'||S.page==='account');bn.hidden=!topLevel;document.body.classList.toggle('has-bottomnav',topLevel);bn.querySelectorAll('button').forEach(x=>x.classList.remove('active'));const active=S.page==='notifications'?'notifications':S.page==='account'?'account':(S.page==='main'&&S.role==='musteri'?'navHome':null);if(active){const x=bn.querySelector('[data-a="'+active+'"]');if(x)x.classList.add('active')}}
@@ -1732,6 +1737,7 @@ function render(){
     document.querySelectorAll('.seg button[data-a="role"]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===S.role)));
     const nb=(D.notifications||[]).filter(n=>!n.read_at).length,b=$('#notifbadge');if(b){b.hidden=!nb;b.textContent=nb>99?'99+':String(nb)}
   }
+  interfaceLanguage.apply();
   if(id){const n=document.getElementById(id);if(n){if(val!==undefined&&n.tagName!=='BUTTON'&&!id.startsWith('pre-message-'))n.value=val;n.focus({preventScroll:true});try{if(ss!=null)n.setSelectionRange(ss,ss)}catch(e){}}}
   document.querySelectorAll('.conversation-log').forEach(log=>{log.scrollTop=log.scrollHeight});
   upd();
@@ -2412,11 +2418,11 @@ document.addEventListener('input',e=>{
   if(e.target.id==='cat-search'){
     S.catSearch=e.target.value;
     const q=S.catSearch.trim().toLocaleLowerCase('tr-TR');
-    const entries=Object.entries(KAT).filter(([,v])=>!q||v.ad.toLocaleLowerCase('tr-TR').includes(q)||v.grup.toLocaleLowerCase('tr-TR').includes(q)||v.sorunlar.some(x=>x.toLocaleLowerCase('tr-TR').includes(q)));
+    const entries=Object.entries(KAT).filter(([,v])=>!q||uiText(v.ad).toLocaleLowerCase('tr-TR').includes(q)||v.ad.toLocaleLowerCase('tr-TR').includes(q)||v.grup.toLocaleLowerCase('tr-TR').includes(q)||v.sorunlar.some(x=>x.toLocaleLowerCase('tr-TR').includes(q)));
     const groups=[...new Set(entries.map(([,v])=>v.grup))];
-    const html=groups.map(g=>'<div class="catgroup"><h3>'+esc(g)+'</h3><div class="cats">'+entries.filter(([,v])=>v.grup===g).map(([k,v])=>'<button class="cat" data-a="pickKat" data-v="'+k+'" aria-pressed="'+(S.draft&&S.draft.kat===k)+'"><span class="ico" aria-hidden="true">'+iconFor(k)+'</span>'+esc(v.ad)+'</button>').join('')+'</div></div>').join('');
+    const html=groups.map(g=>'<div class="catgroup"><h3>'+esc(g)+'</h3><div class="cats">'+entries.filter(([,v])=>v.grup===g).map(([k,v])=>'<button class="cat" data-a="pickKat" data-v="'+k+'" aria-pressed="'+(S.draft&&S.draft.kat===k)+'"><span class="ico" aria-hidden="true">'+iconFor(k)+'</span>'+esc(uiText(v.ad))+'</button>').join('')+'</div></div>').join('');
     const box=document.querySelector('.catresults');
-    if(box)box.innerHTML=html||'<div class="empty">Aramana uygun hizmet bulunamadı.</div>';
+    if(box)box.innerHTML=html||'<div class="empty" data-label>Aramana uygun hizmet bulunamadı.</div>';
     return;
   }
   if(e.target.id==='guest-search'){
@@ -2426,13 +2432,13 @@ document.addEventListener('input',e=>{
       let any=false;
       sec.querySelectorAll('.homecat').forEach(card=>{
         const k=card.dataset.v,v=KAT[k];
-        const hit=!q||(v&&(v.ad.toLocaleLowerCase('tr-TR').includes(q)||v.grup.toLocaleLowerCase('tr-TR').includes(q)||v.sorunlar.some(x=>x.toLocaleLowerCase('tr-TR').includes(q))));
+        const hit=!q||(v&&(uiText(v.ad).toLocaleLowerCase('tr-TR').includes(q)||v.ad.toLocaleLowerCase('tr-TR').includes(q)||v.grup.toLocaleLowerCase('tr-TR').includes(q)||v.sorunlar.some(x=>x.toLocaleLowerCase('tr-TR').includes(q))));
         card.hidden=!hit;if(hit)any=true;
       });
       sec.hidden=!any;
     });
     const title=document.querySelector('.guest-catalog-title h2');
-    if(title)title.textContent=q?'Arama sonuçları':'Tüm kategoriler';
+    if(title)title.textContent=q?uiText('Arama sonuçları'):uiText('Tüm kategoriler');
     return;
   }
   onField(e);

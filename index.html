@@ -1915,43 +1915,58 @@ body:has(.jobs-page) #bottomnav [data-a=navJobs] span{background:var(--ui-field)
 #app .account-page .account-menu-row.danger{background:#fff5f3}
 .account-page .account-menu-row .menu-icon{background:white;color:#b63f0d}
 #app .account-page .account-logout{background:white!important;border-radius:14px}
+.lang-choice{display:flex;justify-content:flex-end;gap:3px;padding:4px 14px;align-items:center}
+.lang-choice button{min-height:32px;min-width:46px;padding:4px 10px;color:#17345b;background:white;border:1px solid #ced9e5;border-radius:12px}
+.lang-choice [aria-pressed=true]{color:white;background:#143f74}
+:lang(ar) .brand{direction:ltr;unicode-bidi:isolate}
+html[dir=rtl] :is(input,textarea,select,.quick-menu,.account-page,.support-page){text-align:start}
+html[dir=rtl] :is(input[type=email],input[type=tel],input[type=number]){direction:ltr;text-align:left}
+html[dir=rtl] .guest-home .guest-hero-person,html[dir=rtl] .auth-entry-hero img{left:0;right:auto;transform:scaleX(-1)}
+html[dir=rtl] .hero-copy{margin-left:auto;margin-right:0}
+html[dir=rtl] :is(h1,h2,h3,b,button,label,small,p){letter-spacing:normal;line-height:1.45}
+html[dir=rtl] .top .hdr-r .seg button{padding-inline:4px}
 </style>
 </head>
 <body>
 <div class="app">
+  <div class="lang-choice" role="group" aria-label="Dil / اللغة" dir="ltr">
+    <button type="button" lang="tr" data-language="tr">TR</button>
+    <button type="button" lang="ar" data-language="ar">العربية</button>
+  </div>
   <header class="top">
     <div class="brand"><span>Tam</span><span>İşim</span><i aria-hidden="true"></i></div>
     <div class="guest-hdr" id="guest-hdr">
-      <button class="guest-login" data-a="showAuth">Giriş yap</button>
-      <button class="guest-cta" data-a="requireAuth" data-v="newIlan"><span class="guest-cta-plus">＋</span><span class="guest-cta-text">İlan ver</span></button><button class="guest-notif" data-a="showAuth" aria-label="Bildirimler için giriş yap"><span aria-hidden="true"></span></button>
+      <button class="guest-login" data-a="showAuth" data-label>Giriş yap</button>
+      <button class="guest-cta" data-a="requireAuth" data-v="newIlan"><span class="guest-cta-plus">＋</span><span class="guest-cta-text" data-label>İlan ver</span></button><button class="guest-notif" data-a="showAuth" data-local-aria-label="" aria-label="Bildirimler için giriş yap"><span aria-hidden="true"></span></button>
     </div>
     <div class="hdr-r" id="hdr-r" hidden>
       <nav class="desktopnav" id="desktopnav" hidden aria-label="Masaüstü ana menü">
-        <button data-a="navHome">Ana Sayfa</button>
-        <button data-a="navJobs">İlanlarım</button>
-        <button data-a="experts">Uzmanlar</button>
-        <button class="desktop-cta" data-a="newIlan">＋ İlan Oluştur</button>
+        <button data-a="navHome" data-label>Ana Sayfa</button>
+        <button data-a="navJobs" data-label>İlanlarım</button>
+        <button data-a="experts" data-label>Uzmanlar</button>
+        <button class="desktop-cta" data-a="newIlan" data-label>＋ İlan Oluştur</button>
       </nav>
-      <div class="seg" role="group" aria-label="Kullanıcı türü">
-        <button data-a="role" data-v="musteri" aria-pressed="true">Müşteri</button>
-        <button data-a="role" data-v="usta" aria-pressed="false">Uzman</button>
+      <div class="seg" role="group" data-local-aria-label="" aria-label="Kullanıcı türü">
+        <button data-a="role" data-v="musteri" aria-pressed="true" data-label>Müşteri</button>
+        <button data-a="role" data-v="usta" aria-pressed="false" data-label>Uzman</button>
       </div>
-      <button class="notifbtn" id="notifbtn" data-a="notifications" aria-label="Bildirimler">🔔<span class="notifbadge" id="notifbadge" hidden>0</span></button>
-      <button class="menubtn" id="menubtn" data-a="menuToggle" aria-label="Menüyü aç" aria-expanded="false"><span></span><span></span><span></span></button>
+      <button class="notifbtn" id="notifbtn" data-a="notifications" data-local-aria-label="" aria-label="Bildirimler">🔔<span class="notifbadge" id="notifbadge" hidden>0</span></button>
+      <button class="menubtn" id="menubtn" data-a="menuToggle" data-local-aria-label="" aria-label="Menüyü aç" aria-expanded="false"><span></span><span></span><span></span></button>
     </div>
   </header>
-  <button class="menu-backdrop" id="menu-backdrop" data-a="menuClose" aria-label="Menüyü kapat" hidden></button>
-  <aside class="quick-menu" id="quick-menu" hidden aria-label="Hızlı menü"></aside>
-  <div class="beta-strip"><b>Beta</b><span>Kart tahsilatı henüz aktif değil · Diğer akışlar test edilebilir</span></div>
-  <div id="offline-banner" class="offline-banner" hidden>İnternet bağlantısı yok.</div>
+  <button class="menu-backdrop" id="menu-backdrop" data-a="menuClose" data-local-aria-label="" aria-label="Menüyü kapat" hidden></button>
+  <aside class="quick-menu" id="quick-menu" hidden data-local-aria-label="" aria-label="Hızlı menü"></aside>
+  <div class="beta-strip"><b>Beta</b><span data-label>Kart tahsilatı henüz aktif değil · Diğer akışlar test edilebilir</span></div>
+  <div id="offline-banner" class="offline-banner" hidden data-label>İnternet bağlantısı yok.</div>
   <main id="app"></main>
-  <nav class="bottomnav" id="bottomnav" hidden aria-label="Ana menü"><button data-a="navHome"><span aria-hidden="true">⌂</span><small>Ana Sayfa</small></button><button data-a="navJobs"><span aria-hidden="true">▤</span><small>İlanlarım</small></button><button class="navplus" data-a="newIlan" aria-label="Yeni ilan oluştur"><span aria-hidden="true">＋</span></button><button data-a="notifications"><span aria-hidden="true">♢</span><small>Bildirimler</small></button><button data-a="account"><span aria-hidden="true">○</span><small>Profil</small></button></nav>
+  <nav class="bottomnav" id="bottomnav" hidden data-local-aria-label="" aria-label="Ana menü"><button data-a="navHome"><span aria-hidden="true">⌂</span><small data-label>Ana Sayfa</small></button><button data-a="navJobs"><span aria-hidden="true">▤</span><small data-label>İlanlarım</small></button><button class="navplus" data-a="newIlan" data-local-aria-label="" aria-label="Yeni ilan oluştur"><span aria-hidden="true">＋</span></button><button data-a="notifications"><span aria-hidden="true">♢</span><small data-label>Bildirimler</small></button><button data-a="account"><span aria-hidden="true">○</span><small data-label>Profil</small></button></nav>
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <script src="config.js"></script>
 <script src="turkiye-locations.js"></script>
 <script src="vendor/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p"></script>
+<script src="locale.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
