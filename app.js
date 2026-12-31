@@ -457,7 +457,7 @@ function quotePayments(q){
 }
 const paymentBadges=q=>{
   const a=quotePayments(q);
-  return '<div class="payment-badges">'+a.map(x=>'<span class="pay-badge">'+PAYMENTS[x].icon+' '+esc(PAYMENTS[x].label)+'</span>').join('')+'</div>';
+  return '<div class="payment-badges">'+a.map(x=>'<span class="pay-badge">'+PAYMENTS[x].icon+' '+esc(uiText(PAYMENTS[x].label))+'</span>').join('')+'</div>';
 };
 function quoteDeposit(q){
   if(q&&q.deposit_percent)return +q.deposit_percent;
@@ -500,7 +500,7 @@ function paymentPlan(l,q,pc,side){
   const tx=D.paymentRecords&&D.paymentRecords[l.id];
   const review=pc.method==='cash'&&tx?.needs_review!==false;
   if(tx&&!review){
-    extra+='<div class="payment-ledger"><span data-label>Ödeme durumu</span><b>'+esc(PAYMENT_STATUS[tx.status]||tx.status)+'</b></div>';
+    extra+='<div class="payment-ledger"><span data-label>Ödeme durumu</span><b>'+esc(uiText(PAYMENT_STATUS[tx.status]||tx.status))+'</b></div>';
     const amounts=(Number(tx.provider_amount)>0?'<div><span>Kart için planlanan tutar</span><b>'+tl(tx.provider_amount)+'</b></div>':'')
       +(Number(tx.cash_amount)>0?'<div><span>Nakit kısmı</span><b>'+tl(tx.cash_amount)+'</b></div>':'');
     if(amounts)extra+='<details class="payment-breakdown"><summary>Kayıtlı tutar ayrıntıları</summary>'+amounts+'</details>';
@@ -539,12 +539,12 @@ function paymentPlan(l,q,pc,side){
       extra+='<button class="btn ghost sm cash-confirm" data-a="confirmCash" data-v="'+l.id+'|'+Math.round(final*100)+'" '+(mine?'disabled':'')+'>'+verb+'</button>';
     }
   }
-  return '<section class="payment-summary service-payment"><h2>Ödeme planı</h2><div><span>Hizmet bedeli</span><b>'+tl(q.price)+'</b></div>'+(d>0?'<div class="discount"><span>Promosyon indirimi</span><b>-'+tl(d)+'</b></div>':'')+'<div class="total"><span>Ödenecek tutar</span><b>'+tl(final)+'</b></div><p>'+pm.icon+' '+esc(pm.label)+(pc.method==='deposit_cash'&&pc.deposit_percent?' · %'+pc.deposit_percent+' ön ödeme':'')+'</p>'+extra+'</section>';
+  return '<section class="payment-summary service-payment"><h2>Ödeme planı</h2><div><span>Hizmet bedeli</span><b>'+tl(q.price)+'</b></div>'+(d>0?'<div class="discount"><span>Promosyon indirimi</span><b>-'+tl(d)+'</b></div>':'')+'<div class="total"><span>Ödenecek tutar</span><b>'+tl(final)+'</b></div><p>'+pm.icon+' '+esc(uiText(pm.label))+(pc.method==='deposit_cash'&&pc.deposit_percent?' · %'+pc.deposit_percent+' ön ödeme':'')+'</p>'+extra+'</section>';
 }
 function paymentChoicePanel(l,q){
   if(!l||!q)return '';
   const methods=quotePayments(q),selected=S.payPick[q.id];
-  return `<section class="payment-summary service-payment"><div><span>Seçilen uzman</span><b>✓ ${esc(prof(q.pro).name)}</b></div><div class="customer-pay"><h2>Ödeme yöntemini seç</h2><p class="hint">Uzmanın kabul ettiği bir yöntemi seçebilirsin. Beta döneminde kart ve ön ödeme tercihleri yalnızca ödeme planına kaydedilir.</p><div class="customer-pay-options">${methods.map(m=>`<button type="button" class="pay-choice" data-a="choosePay" data-v="${q.id}|${m}" aria-pressed="${selected===m}">${PAYMENTS[m].icon} ${PAYMENTS[m].label}${m==='deposit_cash'&&quoteDeposit(q)?` · %${quoteDeposit(q)} ön ödeme`:''}</button>`).join('')}</div></div><button class="btn block" id="save-payment-${l.id}" data-a="savePayment" data-v="${l.id}">Ödeme tercihini kaydet</button></section>`;
+  return `<section class="payment-summary service-payment"><div><span>Seçilen uzman</span><b>✓ ${esc(prof(q.pro).name)}</b></div><div class="customer-pay"><h2>Ödeme yöntemini seç</h2><p class="hint">Uzmanın kabul ettiği bir yöntemi seçebilirsin. Beta döneminde kart ve ön ödeme tercihleri yalnızca ödeme planına kaydedilir.</p><div class="customer-pay-options">${methods.map(m=>`<button type="button" class="pay-choice" data-a="choosePay" data-v="${q.id}|${m}" aria-pressed="${selected===m}">${PAYMENTS[m].icon} ${uiText(PAYMENTS[m].label)}${m==='deposit_cash'&&quoteDeposit(q)?` · %${quoteDeposit(q)} ön ödeme`:''}</button>`).join('')}</div></div><button class="btn block" id="save-payment-${l.id}" data-a="savePayment" data-v="${l.id}">Ödeme tercihini kaydet</button></section>`;
 }
 const myQuote=id=>Object.values(D.quotes).find(q=>q.listing_id===id&&q.pro===uid());
 const chosenQ=l=>l.chosen_quote?D.quotes[l.chosen_quote]:null;
@@ -995,12 +995,12 @@ function vSetup(){
 function vGuest(){
   if(S.guestCat&&KAT[S.guestCat]){
     const v=KAT[S.guestCat];
-    return `<section class="service-page guest-service-page"><button class="page-back" data-a="guestBack">← Tüm hizmetler</button><section class="create-head"><span class="eyebrow">${esc(v.grup)}</span><h1>${iconFor(S.guestCat)} ${esc(uiText(v.ad))}</h1><p>İhtiyacına uygun hizmeti seç, detayları incele. İlan vermek istediğinde ücretsiz hesap açabilirsin.</p></section><div class="field create-card"><h2 data-label>Hangi hizmete ihtiyacın var?</h2><div class="chips">${v.sorunlar.map(x=>`<button class="chip" data-a="guestService" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div></div><section class="trustbox"><div class="trusticon">✓</div><div><h3>${esc(uiText(v.ad))} için teklif al</h3><p>İşini anlat, uygun uzmanlardan gelen teklifleri karşılaştır.</p></div></section><button class="btn block" data-a="requireAuth" data-v="newIlan" data-label>Bu hizmet için ilan ver</button></section>`;
+    return `<section class="service-page guest-service-page"><button class="page-back" data-a="guestBack">← Tüm hizmetler</button><section class="create-head"><span class="eyebrow">${esc(v.grup)}</span><h1>${iconFor(S.guestCat)} ${esc(uiText(v.ad))}</h1><p>İhtiyacına uygun hizmeti seç, detayları incele. İlan vermek istediğinde ücretsiz hesap açabilirsin.</p></section><div class="field create-card"><h2 data-label>Hangi hizmete ihtiyacın var?</h2><div class="chips">${v.sorunlar.map(x=>`<button class="chip" data-a="guestService" data-v="${esc(x)}">${esc(uiText(x))}</button>`).join('')}</div></div><section class="trustbox"><div class="trusticon">✓</div><div><h3>${esc(uiText(v.ad))} için teklif al</h3><p>İşini anlat, uygun uzmanlardan gelen teklifleri karşılaştır.</p></div></section><button class="btn block" data-a="requireAuth" data-v="newIlan" data-label>Bu hizmet için ilan ver</button></section>`;
   }
   const q=(S.guestSearch||'').trim().toLocaleLowerCase('tr-TR');
-  const matches=Object.entries(KAT).filter(([,v])=>!q||uiText(v.ad).toLocaleLowerCase('tr-TR').includes(q)||v.ad.toLocaleLowerCase('tr-TR').includes(q)||v.grup.toLocaleLowerCase('tr-TR').includes(q)||v.sorunlar.some(x=>x.toLocaleLowerCase('tr-TR').includes(q)));
+  const matches=Object.entries(KAT).filter(([,v])=>!q||uiText(v.ad).toLocaleLowerCase('tr-TR').includes(q)||v.ad.toLocaleLowerCase('tr-TR').includes(q)||v.grup.toLocaleLowerCase('tr-TR').includes(q)||v.sorunlar.some(x=>uiText(x).toLocaleLowerCase('tr-TR').includes(q)||x.toLocaleLowerCase('tr-TR').includes(q)));
   const groups=[...new Set(matches.map(([,v])=>v.grup))];
-  const sections=groups.map(g=>`<section class="home-section guest-group"><div class="home-title"><h2>${esc(uiText(g))}</h2></div><div class="homecats">${matches.filter(([,v])=>v.grup===g).map(([k,v])=>`<button class="homecat" data-a="guestCat" data-v="${k}"><span>${iconFor(k)}</span><b>${esc(uiText(v.ad))}</b><small>${q?esc(v.sorunlar.filter(x=>x.toLocaleLowerCase('tr-TR').includes(q)).slice(0,2).join(' · ')):''}</small></button>`).join('')}</div></section>`).join('') || `<div class="empty"><span>⌕</span><h3 data-label>Hizmet bulunamadı</h3><p data-label>Başka bir hizmet adı veya sorun yazarak tekrar ara.</p></div>`;
+  const sections=groups.map(g=>`<section class="home-section guest-group"><div class="home-title"><h2>${esc(uiText(g))}</h2></div><div class="homecats">${matches.filter(([,v])=>v.grup===g).map(([k,v])=>`<button class="homecat" data-a="guestCat" data-v="${k}"><span>${iconFor(k)}</span><b>${esc(uiText(v.ad))}</b><small>${q?esc(v.sorunlar.filter(x=>uiText(x).toLocaleLowerCase('tr-TR').includes(q)||x.toLocaleLowerCase('tr-TR').includes(q)).slice(0,2).join(' · ')):''}</small></button>`).join('')}</div></section>`).join('') || `<div class="empty"><span>⌕</span><h3 data-label>Hizmet bulunamadı</h3><p data-label>Başka bir hizmet adı veya sorun yazarak tekrar ara.</p></div>`;
   return `<div class="home-shell guest-home"><section class="hero"><img class="guest-hero-person" src="hero-person.png" alt="" aria-hidden="true" decoding="async"><span class="hero-callout" aria-hidden="true">${document.documentElement.lang==='ar'?'قارن<br>العروض':'Teklifleri<br>karşılaştır'}</span><span class="hero-spark" aria-hidden="true"><i></i><i></i><i></i></span><div class="hero-copy"><h1>${uiText('İhtiyacın neyse,')}<br><em data-label>uzmanı burada.</em></h1><p data-label>Hizmetleri keşfet, ihtiyacını bul. İlan vermek istediğinde ücretsiz kayıt ol.</p><div class="hero-actions"><button class="hero-create" data-a="requireAuth" data-v="newIlan" data-label>İlan Oluştur</button></div></div></section><aside class="hero-proof" aria-label="Tamİşim güven özellikleri"><div><b data-label>Ücretsiz ilan</b><small data-label>İhtiyacını birkaç adımda yayınla.</small></div><div><b data-label>Teklifleri karşılaştır</b><small data-label>Fiyatı ve uzman profilini birlikte incele.</small></div><div><b data-label>Güvenli seçim</b><small data-label>Puan ve doğrulama bilgilerini gör.</small></div></aside>
   <div class="guest-catalog"><section class="home-section guest-catalog-title" id="guest-services"><div class="home-title"><h2>${q?uiText('Arama sonuçları'):uiText('Tüm kategoriler')}</h2><div class="guest-search-panel"><div class="searchbox"><label for="guest-search" data-local-aria-label="" aria-label="Hizmet ara">⌕</label><input id="guest-search" value="${esc(S.guestSearch)}" data-local-placeholder="" placeholder="Hizmet ara: su kaçağı, klima, boya..." autocomplete="off"></div></div></div></section>${sections}</div>
   <section class="steps"><h2 data-label>Nasıl çalışır?</h2><div><b>1</b><span><strong data-label>İhtiyacını anlat</strong><small data-label>Ücretsiz hesap açıp ilanını oluştur.</small></span></div><div><b>2</b><span><strong data-label>Teklifleri karşılaştır</strong><small data-label>Fiyat ve uzman profilini incele.</small></span></div><div><b>3</b><span><strong data-label>Uzmanını seç</strong><small data-label>Mesajlaş ve işini tamamla.</small></span></div></section>
@@ -1037,7 +1037,7 @@ function vAuth(){
       </div>
       ${S.authErr?`<div class="err" role="alert">${esc(S.authErr)}</div>`:''}
       ${S.authInfo?`<div class="info">${esc(S.authInfo)}</div>`:''}
-      ${up?'<label class="terms-check"><input id="au-terms" type="checkbox" '+(S.auth.terms?'checked':'')+'> <span><button type="button" class="inline-link" data-a="legal" data-label>Kullanım Koşulları</button> ve <button type="button" class="inline-link" data-a="legal">Gizlilik/KVKK bilgilendirmesini</button> okudum ve kabul ediyorum.</span></label>':''}
+      ${up?'<label class="terms-check"><input id="au-terms" type="checkbox" '+(S.auth.terms?'checked':'')+'> <span><button type="button" class="inline-link" data-a="legal" data-label>Kullanım Koşulları</button> '+uiText('ve')+' <button type="button" class="inline-link" data-a="legal" data-label>Gizlilik/KVKK bilgilendirmesini</button> '+uiText('okudum ve kabul ediyorum.')+'</span></label>':''}
       <button class="auth-primary" data-a="authGo"><b>${up?uiText('Ücretsiz kayıt ol'):uiText('Giriş yap')}</b><span>→</span></button>
       `}
     </section>
@@ -1069,10 +1069,10 @@ function vSupport(){
 function vLegal(){
   const back=S.user?'Hesabıma dön':'Hizmetlere dön';
   return `<div class="service-page legal-page"><button class="page-back" data-a="closeLegal">← ${back}</button>
-  <div class="pagehead"><div><span class="eyebrow">Tamİşim Beta</span><h1>Yasal bilgiler & gizlilik</h1><p class="lede">Bu metinler beta kullanımını açıklar. Şirket ve ödeme kuruluşu devreye alındığında ticari unvan, adres ve ödeme hükümleri güncellenecektir.</p></div></div>
-  <section class="legal-card"><h2 data-label>Kullanım Koşulları</h2><p>Tamİşim, hizmet arayan kullanıcılarla bağımsız hizmet sağlayıcıları buluşturan bir platformdur. Kullanıcılar ilan, teklif ve mesaj içeriklerinden kendileri sorumludur.</p><p>Beta döneminde kart tahsilatı aktif değildir. Uygulamada görünen kart tutarları yalnızca ödeme planı ve entegrasyon testleri içindir.</p><p>Yanıltıcı ilan, sahte belge, taciz, hukuka aykırı hizmet veya başkasına ait bilgilerin izinsiz kullanımı yasaktır. Güvenlik ve kötüye kullanım halinde hesaplar kısıtlanabilir.</p></section>
-  <section class="legal-card"><h2>Gizlilik / KVKK Bilgilendirmesi</h2><p>Hesap oluşturduğunda e-posta, profil bilgileri, ilan/teklif içeriği, mesajlar, işlem kayıtları ve yüklediğin belgeler hizmetin çalışması, güvenlik, destek ve kötüye kullanımın önlenmesi amaçlarıyla işlenebilir.</p><p>Doğrulama belgeleri müşterilere açık gösterilmez; inceleme amacıyla sınırlı tutulur. Ödeme sağlayıcısı bağlandığında kart verileri Tamİşim veritabanında tutulmayacak şekilde sağlayıcının güvenli altyapısı kullanılacaktır.</p><p>Verilerine erişim, düzeltme ve silme talebini hesap bölümündeki araçlardan iletebilirsin. Yasal saklama yükümlülükleri doğarsa bazı kayıtlar gereken süre boyunca tutulabilir.</p></section>
-  <section class="legal-card"><h2>Beta ve ödeme bilgilendirmesi</h2><p>Tamİşim şu anda test/beta aşamasındadır. Gerçek kart tahsilatı kapalıdır. Nakit işaretlemeleri tarafların beyanına dayalı işlem kayıtlarıdır.</p><p>Şirket ve ticari ödeme hesabı aktif olduğunda uygulamada işletme bilgileri, ödeme sağlayıcısı ve ilgili sözleşmeler güncellenecektir.</p></section></div>`;
+  <div class="pagehead"><div><span class="eyebrow">Tamİşim Beta</span><h1 data-label>Yasal bilgiler & gizlilik</h1><p class="lede" data-label>Bu metinler beta kullanımını açıklar. Şirket ve ödeme kuruluşu devreye alındığında ticari unvan, adres ve ödeme hükümleri güncellenecektir.</p></div></div>
+  <section class="legal-card"><h2 data-label>Kullanım Koşulları</h2><p data-label>Tamİşim, hizmet arayan kullanıcılarla bağımsız hizmet sağlayıcıları buluşturan bir platformdur. Kullanıcılar ilan, teklif ve mesaj içeriklerinden kendileri sorumludur.</p><p data-label>Beta döneminde kart tahsilatı aktif değildir. Uygulamada görünen kart tutarları yalnızca ödeme planı ve entegrasyon testleri içindir.</p><p data-label>Yanıltıcı ilan, sahte belge, taciz, hukuka aykırı hizmet veya başkasına ait bilgilerin izinsiz kullanımı yasaktır. Güvenlik ve kötüye kullanım halinde hesaplar kısıtlanabilir.</p></section>
+  <section class="legal-card"><h2 data-label>Gizlilik / KVKK Bilgilendirmesi</h2><p data-label>Hesap oluşturduğunda e-posta, profil bilgileri, ilan/teklif içeriği, mesajlar, işlem kayıtları ve yüklediğin belgeler hizmetin çalışması, güvenlik, destek ve kötüye kullanımın önlenmesi amaçlarıyla işlenebilir.</p><p data-label>Doğrulama belgeleri müşterilere açık gösterilmez; inceleme amacıyla sınırlı tutulur. Ödeme sağlayıcısı bağlandığında kart verileri Tamİşim veritabanında tutulmayacak şekilde sağlayıcının güvenli altyapısı kullanılacaktır.</p><p data-label>Verilerine erişim, düzeltme ve silme talebini hesap bölümündeki araçlardan iletebilirsin. Yasal saklama yükümlülükleri doğarsa bazı kayıtlar gereken süre boyunca tutulabilir.</p></section>
+  <section class="legal-card"><h2 data-label>Beta ve ödeme bilgilendirmesi</h2><p data-label>Tamİşim şu anda test/beta aşamasındadır. Gerçek kart tahsilatı kapalıdır. Nakit işaretlemeleri tarafların beyanına dayalı işlem kayıtlarıdır.</p><p data-label>Şirket ve ticari ödeme hesabı aktif olduğunda uygulamada işletme bilgileri, ödeme sağlayıcısı ve ilgili sözleşmeler güncellenecektir.</p></section></div>`;
 }
 function accountDraft(){
   const p=S.profile||{};
@@ -1203,6 +1203,7 @@ function vList(){
     </section></div>`;
 }
 function detailPromptFor(k){
+  if(document.documentElement.lang==='ar')return ['صف العمل المطلوب بمزيد من التفاصيل','اذكر مكان المشكلة ومدتها وأي تفاصيل تساعد المختص في تقديم عرض.'];
   const m={
     boya:['Boya işini biraz daha anlat','Boyanacak alan yaklaşık kaç m²? Duvarların durumu nasıl? Renk ve eşya durumunu belirt.'],
     tesisat:['Tesisat sorununu biraz daha anlat','Sorun nerede ve ne zamandır var? Kaçak, tıkanıklık veya arızanın belirtilerini yaz.'],
@@ -1272,13 +1273,13 @@ function vNew(){
     <p>${publishText("Yüklemesi doğrulanamayan fotoğraflar","تعذّر تأكيد رفع الصور التالية")} · ${d.failedPhotos.join(', ')}</p></div>
     <div class="create-actions"><button class="btn ghost" data-a="publish" data-v="skip">${publishText("İlana git","عرض الطلب")}</button>
     <button class="btn" id="pub" data-a="publish" ${canPub(d)&&!S.busy?'':'disabled'}>${publishText("Tekrar dene","أعد المحاولة")}</button></div></section>`;
-  const entries=Object.entries(KAT).filter(([,v])=>!q||uiText(v.ad).toLocaleLowerCase('tr-TR').includes(q)||v.ad.toLocaleLowerCase('tr-TR').includes(q)||v.grup.toLocaleLowerCase('tr-TR').includes(q)||v.sorunlar.some(x=>x.toLocaleLowerCase('tr-TR').includes(q)));
+  const entries=Object.entries(KAT).filter(([,v])=>!q||uiText(v.ad).toLocaleLowerCase('tr-TR').includes(q)||v.ad.toLocaleLowerCase('tr-TR').includes(q)||v.grup.toLocaleLowerCase('tr-TR').includes(q)||v.sorunlar.some(x=>uiText(x).toLocaleLowerCase('tr-TR').includes(q)||x.toLocaleLowerCase('tr-TR').includes(q)));
   const groups=[...new Set(entries.map(([,v])=>v.grup))];
   const cats=groups.map(g=>`<div class="catgroup"><h3>${esc(uiText(g))}</h3><div class="cats">${entries.filter(([,v])=>v.grup===g).map(([k,v])=>`<button class="cat" data-a="pickKat" data-v="${k}" aria-pressed="${d.kat===k}"><span class="ico" aria-hidden="true">${iconFor(k)}</span>${esc(uiText(v.ad))}</button>`).join('')}</div></div>`).join('');
   let body='';
   if(step===1)body=`<div class="field create-card"><span class="stepno">1</span><h2 data-label>Ne yaptırmak istiyorsun?</h2><p class="hint" data-label>Kategori veya hizmet adıyla ara.</p><input class="in" id="cat-search" value="${esc(S.catSearch)}" placeholder="Örn. boya, su kaçağı, lastik..." autocomplete="off"><div class="catresults">${cats||'<div class="empty" data-label>Aramana uygun hizmet bulunamadı.</div>'}</div></div>`;
-  if(step===2)body=`<div class="field create-card step-two-card"><span class="stepno">2</span><h2 data-label>Hangi hizmete veya soruna ihtiyacın var?</h2><p class="hint" data-label>Birden fazla seçebilirsin.</p><div class="chips">${d.kat?KAT[d.kat].sorunlar.map(x=>`<button class="chip" data-a="toggleSorun" data-v="${esc(x)}" aria-pressed="${d.sorunlar.includes(x)}">${esc(x)}</button>`).join(''):''}</div></div>`;
-  if(step===3)body=`<div class="field create-card step-three-card"><span class="stepno">3</span><label class="lb" for="d-not">${prompt[0]}</label><p class="hint" data-label>Açık adresini ve iletişim bilgilerini açıklamaya yazma.</p><textarea class="in" id="d-not" maxlength="500" placeholder="${esc(prompt[1])}">${esc(d.not)}</textarea><span class="lb" data-label>Ne zaman gelsin?</span><div class="chips">${ZAMAN.map(z=>`<button class="chip" data-a="zaman" data-v="${z}" aria-pressed="${d.zaman===z}">${z}</button>`).join('')}</div></div>`;
+  if(step===2)body=`<div class="field create-card step-two-card"><span class="stepno">2</span><h2 data-label>Hangi hizmete veya soruna ihtiyacın var?</h2><p class="hint" data-label>Birden fazla seçebilirsin.</p><div class="chips">${d.kat?KAT[d.kat].sorunlar.map(x=>`<button class="chip" data-a="toggleSorun" data-v="${esc(x)}" aria-pressed="${d.sorunlar.includes(x)}">${esc(uiText(x))}</button>`).join(''):''}</div></div>`;
+  if(step===3)body=`<div class="field create-card step-three-card"><span class="stepno">3</span><label class="lb" for="d-not">${prompt[0]}</label><p class="hint" data-label>Açık adresini ve iletişim bilgilerini açıklamaya yazma.</p><textarea class="in" id="d-not" maxlength="500" placeholder="${esc(prompt[1])}">${esc(d.not)}</textarea><span class="lb" data-label>Ne zaman gelsin?</span><div class="chips">${ZAMAN.map(z=>`<button class="chip" data-a="zaman" data-v="${z}" aria-pressed="${d.zaman===z}">${uiText(z)}</button>`).join('')}</div></div>`;
   if(step===4)body=`<div class="field create-card v1c-final-card"><span class="stepno">4</span><h2>Fotoğraf ekle <small class="optional" data-label>İsteğe bağlı</small></h2><p class="hint" data-label>En fazla 5 fotoğraf, fotoğraf başına en fazla 8 MB. Fotoğraflarda telefon, açık adres veya kimlik bilgisi paylaşma.</p>${S.user?`<p class="hint">Sayfayı yenilersen fotoğrafları yeniden eklemen gerekir.</p><div class="photo-picker"><label class="uploadbox" for="d-photos">📷 Fotoğraf seç<input id="d-photos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>${d.photos.length?`<div class="photo-grid">${d.photos.map((x,i)=>`<div class="photo-thumb"><img src="${esc(x.preview)}" alt="Seçilen fotoğraf ${i+1}"><button type="button" data-a="removePhoto" data-v="${i}" aria-label="Fotoğrafı kaldır">×</button></div>`).join('')}</div>`:''}</div>`:'<div class="guest-photo-note">Fotoğrafları giriş yaptıktan sonra ekleyebilirsin. Taslağın kaybolmayacak.</div>'}</div>`;
   if(step===5){const districts=districtsFor(d.city);body=`<div class="field create-card v1c-final-card location-card"><span class="stepno">5</span><h2 data-label>Nerede?</h2><p class="hint">İl ve ilçe standart listeden seçilir; mahalle isteğe bağlıdır.</p><div class="field two"><div><label class="lb" for="d-city" data-label>İl</label><select class="in" id="d-city"><option value="" data-label>İl seç</option>${ILLER.map(x=>`<option value="${esc(x)}" ${d.city===x?'selected':''}>${esc(x)}</option>`).join('')}</select></div><div><label class="lb" for="d-district" data-label>İlçe</label><select class="in" id="d-district" ${d.city?'':'disabled'}><option value="" data-label>İlçe seç</option>${districts.map(x=>`<option value="${esc(x)}" ${d.district===x?'selected':''}>${esc(x)}</option>`).join('')}</select></div><div><label class="lb" for="d-neighborhood">Mahalle <small class="optional" data-label>İsteğe bağlı</small></label><input class="in" id="d-neighborhood" maxlength="100" value="${esc(d.neighborhood)}" placeholder="Örn. Güzelyalı" autocomplete="address-level3"></div></div></div>`}
   if(step===6)body=`<div class="field create-card v1c-final-card review-card"><span class="stepno">6</span><h2 data-label>Kontrol et ve yayınla</h2><div class="create-review"><div class="create-review-row"><small data-label>Hizmet</small><b>${esc(KAT[d.kat]?.ad||'—')} · ${esc(d.sorunlar.join(', '))}</b></div><div class="create-review-row"><small data-label>Detay ve zaman</small><b>${esc(d.not)} · ${esc(d.zaman)}</b></div><div class="create-review-row"><small data-label>Konum</small><b>${esc([d.neighborhood,d.district,d.city].filter(Boolean).join(', '))}</b></div><div class="create-review-row"><small data-label>Fotoğraf</small><b>${S.user?d.photos.length+' fotoğraf':`Girişten sonra eklenebilir`}</b></div></div></div>${draftExpertPreview(d)}`;
@@ -1560,7 +1561,7 @@ function vQuote(){
           <span id="quote-price-error" class="quote-form-error" hidden>TL olarak pozitif bir tam sayı gir.</span>
         </div>
         <div><label class="lb" for="q-sure">${esc(copy.time)}</label>
-          <select class="in" id="q-sure">${SURE.map(s=>`<option ${S.q.sure===s?'selected':''}>${esc(s)}</option>`).join('')}</select>
+          <select class="in" id="q-sure">${SURE.map(s=>`<option value="${esc(s)}" ${S.q.sure===s?'selected':''}>${esc(uiText(s))}</option>`).join('')}</select>
         </div>
       </div>
       <div class="quote-form-note">
@@ -1572,12 +1573,12 @@ function vQuote(){
           <div><h2 data-label>Ödeme şekli</h2><small>En az bir yöntem seç</small></div>
           <details class="quote-form-payment-info">
             <summary data-label>Ödeme koşulları</summary>
-            <dl>${Object.values(PAYMENTS).map(p=>`<dt>${esc(p.label)}</dt><dd>${esc(p.desc)}</dd>`).join('')}</dl>
+            <dl>${Object.values(PAYMENTS).map(p=>`<dt>${esc(uiText(p.label))}</dt><dd>${esc(uiText(p.desc))}</dd>`).join('')}</dl>
           </details>
         </div>
         <div class="quote-form-methods" role="group" aria-label="Ödeme yöntemleri">
           ${Object.entries(PAYMENTS).map(([k,p])=>`<button type="button" data-a="togglePayment" data-v="${k}" aria-pressed="${S.q.payments.includes(k)}">
-            <span class="quote-method-icon" aria-hidden="true">${p.icon}</span><b>${esc(p.label)}</b><span class="quote-method-check" aria-hidden="true">✓</span>
+            <span class="quote-method-icon" aria-hidden="true">${p.icon}</span><b>${esc(uiText(p.label))}</b><span class="quote-method-check" aria-hidden="true">✓</span>
           </button>`).join('')}
         </div>
         <p id="quote-payment-error" class="quote-form-error" role="status" hidden></p>
@@ -2499,7 +2500,7 @@ document.addEventListener('input',e=>{
   if(e.target.id==='cat-search'){
     S.catSearch=e.target.value;
     const q=S.catSearch.trim().toLocaleLowerCase('tr-TR');
-    const entries=Object.entries(KAT).filter(([,v])=>!q||uiText(v.ad).toLocaleLowerCase('tr-TR').includes(q)||v.ad.toLocaleLowerCase('tr-TR').includes(q)||v.grup.toLocaleLowerCase('tr-TR').includes(q)||v.sorunlar.some(x=>x.toLocaleLowerCase('tr-TR').includes(q)));
+    const entries=Object.entries(KAT).filter(([,v])=>!q||uiText(v.ad).toLocaleLowerCase('tr-TR').includes(q)||v.ad.toLocaleLowerCase('tr-TR').includes(q)||v.grup.toLocaleLowerCase('tr-TR').includes(q)||v.sorunlar.some(x=>uiText(x).toLocaleLowerCase('tr-TR').includes(q)||x.toLocaleLowerCase('tr-TR').includes(q)));
     const groups=[...new Set(entries.map(([,v])=>v.grup))];
     const html=groups.map(g=>'<div class="catgroup"><h3>'+esc(g)+'</h3><div class="cats">'+entries.filter(([,v])=>v.grup===g).map(([k,v])=>'<button class="cat" data-a="pickKat" data-v="'+k+'" aria-pressed="'+(S.draft&&S.draft.kat===k)+'"><span class="ico" aria-hidden="true">'+iconFor(k)+'</span>'+esc(uiText(v.ad))+'</button>').join('')+'</div></div>').join('');
     const box=document.querySelector('.catresults');
@@ -2513,7 +2514,7 @@ document.addEventListener('input',e=>{
       let any=false;
       sec.querySelectorAll('.homecat').forEach(card=>{
         const k=card.dataset.v,v=KAT[k];
-        const hit=!q||(v&&(uiText(v.ad).toLocaleLowerCase('tr-TR').includes(q)||v.ad.toLocaleLowerCase('tr-TR').includes(q)||v.grup.toLocaleLowerCase('tr-TR').includes(q)||v.sorunlar.some(x=>x.toLocaleLowerCase('tr-TR').includes(q))));
+        const hit=!q||(v&&(uiText(v.ad).toLocaleLowerCase('tr-TR').includes(q)||v.ad.toLocaleLowerCase('tr-TR').includes(q)||v.grup.toLocaleLowerCase('tr-TR').includes(q)||v.sorunlar.some(x=>uiText(x).toLocaleLowerCase('tr-TR').includes(q)||x.toLocaleLowerCase('tr-TR').includes(q))));
         card.hidden=!hit;if(hit)any=true;
       });
       sec.hidden=!any;
