@@ -1,5 +1,5 @@
 // Yalnız statik uygulama kabuğu önbelleğe alınır; kullanıcı/API cevapları alınmaz.
-const CACHE = 'tamisim-static-v123';
+const CACHE = 'tamisim-static-v124';
 const ROOT_URL = self.registration.scope;
 const HTML_URL = new URL('./index.html', ROOT_URL).href;
 const SHELL = [
