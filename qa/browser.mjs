@@ -57,10 +57,22 @@ try{
    const job={id:7,status:'chosen'},q={price:1750}
    const discount=promoDiscount(q,{discount_type:'percent',discount_value:'12.35'})
    const plan={method:'cash',discount_amount:discount}
-   D.paymentRecords[7]={cash_amount:'1533.87',status:'cash_pending'}
+   D.paymentRecords[7]={cash_amount:'1533.87',status:'cash_pending',needs_review:false}
    const view=()=>paymentPlan(job,q,plan,'customer')
    if(discount!==216.13||view().includes('data-a="confirmCash"'))return false
    job.status='done';D.workflows[7]={state:'completed'}
+   const tx=D.paymentRecords[7]
+   for(const state of [undefined,true]){
+     tx.needs_review=state
+     plan.pro_cash_confirmed_at='legacy'
+     if(view().includes('confirmCash'))return false
+     plan.cash_confirmed_at='legacy'
+     tx.status='paid'
+     if(view().includes('cash-state good'))return false
+   }
+   tx.needs_review=false
+   tx.status='cash_pending'
+   plan.cash_confirmed_at=null
    const root=document.createElement('div');root.innerHTML=view()
    const value=root.querySelector('[data-a="confirmCash"]').dataset.v
    let ok=false

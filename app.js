@@ -491,7 +491,8 @@ function paymentPlan(l,q,pc,side){
   const cashDue=pc.method==='deposit_cash'?Math.max(0,final-deposit):(pc.method==='cash'?final:0);
   let extra='';
   const tx=D.paymentRecords&&D.paymentRecords[l.id];
-  if(tx){
+  const review=pc.method==='cash'&&tx?.needs_review!==false;
+  if(tx&&!review){
     extra+='<div class="payment-ledger"><span>Ödeme durumu</span><b>'+esc(PAYMENT_STATUS[tx.status]||tx.status)+'</b></div>';
     const amounts=(Number(tx.provider_amount)>0?'<div><span>Kart için planlanan tutar</span><b>'+tl(tx.provider_amount)+'</b></div>':'')
       +(Number(tx.cash_amount)>0?'<div><span>Nakit kısmı</span><b>'+tl(tx.cash_amount)+'</b></div>':'');
@@ -514,7 +515,10 @@ function paymentPlan(l,q,pc,side){
     const other=side==='customer'?pc.pro_cash_confirmed_at:pc.customer_cash_confirmed_at;
     const done=!!pc.cash_confirmed_at;
     const verb=pc.method==='deposit_cash'?(side==='customer'?'Kalan nakdi ödedim':'Kalan nakdi aldım'):(side==='customer'?'Nakit ödemeyi yaptım':'Nakit ödemeyi aldım');
-    if(done)extra+='<div class="cash-state good">✓ Nakit ödeme iki tarafça onaylandı.</div>';
+    if(review){
+      const notice=tx?.needs_review?'Bu ödeme kaydı inceleme gerektiriyor. Destek ekibiyle iletişime geç.':'Ödeme durumu doğrulanamadı. Sayfayı yenile.';
+      extra+='<div role="status" class="cash-state">'+notice+'</div>';
+    }else if(done&&pc.method==='cash'&&tx?.status==='paid')extra+='<div class="cash-state good">✓ Nakit ödeme iki tarafça onaylandı.</div>';
     else if(pc.method!=='cash'||!tx||tx.status!=='cash_pending'||Number(tx.cash_amount)<=0){
       extra+='<div class="cash-state">Bu ödeme planında nakit onayı kullanılamıyor.</div>';
     }else if(l.status!=='done'||D.workflows[l.id]?.state!=='completed'){
@@ -633,7 +637,7 @@ async function refreshSessionData(me,current){
   const ids=[...pids];
   const partyIds=Object.values(listings).filter(l=>l.status!=='open'&&(l.owner===me||(quotes[l.chosen_quote]&&quotes[l.chosen_quote].pro===me))).map(l=>l.id);
   const listingIds=Object.keys(listings).map(Number);
-  const [pr,st,ms,pm,ph,pc,pt,ap,wf,sn,rv,vr,pa]=await Promise.all([
+  const [pr,st,ms,pm,ph,pc,pt,ap,wf,sn,rv,vr,pa,cashReview]=await Promise.all([
     profileCards(ids).then(chk),
     sb.from('pro_stats').select('*').in('pro_id',ids).then(chk),
     partyIds.length?sb.from('messages').select('*').in('listing_id',partyIds).order('created_at').then(chk):[],
@@ -646,7 +650,8 @@ async function refreshSessionData(me,current){
     partyIds.length?sb.from('job_agreement_snapshots').select('listing_id,quote_id,customer_id,professional_id,category,service_problems,listing_description,quote_price,quote_eta,quote_note,quote_created_at,selected_at').in('listing_id',partyIds).then(chk):[],
     partyIds.length?sb.from('job_reviews').select('listing_id,customer_id,professional_id,rating,comment,created_at').in('listing_id',partyIds).then(chk):[],
     sb.from('professional_verifications').select('id,user_id,category,verification_type,document_type,status,review_note,reviewed_at,expires_at,created_at').eq('user_id',me).order('created_at',{ascending:false}).then(chk),
-    sb.from('partners').select('id,name,slug,status,created_at,service_categories').eq('status','active').then(chk)
+    sb.from('partners').select('id,name,slug,status,created_at,service_categories').eq('status','active').then(chk),
+    partyIds.length?sb.rpc('cash_review_state',{p_ids:partyIds}).then(r=>r.error?[]:r.data||[]):[]
   ]);
   if(!current())return false;
   const photos={};
@@ -660,7 +665,8 @@ async function refreshSessionData(me,current){
   const msgs={};ms.forEach(m=>{(msgs[m.listing_id]=msgs[m.listing_id]||[]).push(m)});
   const preMsgs={};pm.forEach(m=>{(preMsgs[m.quote_id]=preMsgs[m.quote_id]||[]).push(m)});
   const paymentChoices={};pc.forEach(x=>{paymentChoices[x.listing_id]=x});
-  const paymentRecords={};pt.forEach(x=>{paymentRecords[x.listing_id]=x});
+  const flags=new Map(cashReview.map(row=>[String(row.listing_id),row.needs_review]));
+  const paymentRecords={};pt.forEach(x=>{paymentRecords[x.listing_id]={...x,needs_review:flags.get(String(x.listing_id))}});
   const appointments={};ap.forEach(x=>{appointments[x.listing_id]=x});
   const workflows={};wf.forEach(x=>{workflows[x.listing_id]=x});
   const snapshots={};sn.forEach(x=>{snapshots[x.listing_id]=x});

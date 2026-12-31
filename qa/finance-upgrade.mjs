@@ -91,6 +91,15 @@ try{
  const review=[partial,paid,expertOnly].map(listing_id=>({listing_id}))
  assert.deepEqual(await errors(),review)
 
+ await run(dir+'20270101000100_cash_review_state.sql')
+ const flags=actor=>db.transaction(async tx=>{
+   await tx.exec(`set local role authenticated;select set_config('request.jwt.claim.sub','${actor}',true)`)
+   return (await tx.query(`select * from public.cash_review_state(array[${pending},${partial},${paid},${expertOnly}]::bigint[]) order by listing_id`)).rows
+ })
+ const expected=[pending,partial,paid,expertOnly].map(listing_id=>({listing_id,needs_review:listing_id!==pending}))
+ for(const actor of [customer,expert])assert.deepEqual(await flags(actor),expected)
+ assert.deepEqual(await flags('2d79e6e0-0ce6-4fed-abf1-e156d2bd2a5b'),[])
+
  async function confirm(id,actor){
   return db.transaction(async tx=>{
    await tx.exec(`set local role authenticated;
@@ -106,6 +115,7 @@ try{
  assert.deepEqual(await history(),before)
  assert.deepEqual(await journal(),initial)
  await confirm(pending,customer)
+ assert.deepEqual(await flags(expert),expected)
  assert.deepEqual(await errors(),review)
  await confirm(pending,expert)
  await confirm(pending,expert)
@@ -114,6 +124,7 @@ try{
   where p.listing_id=${pending} order by j.seq`),
   ['opening','customer_cash','expert_cash','cash_complete'].map(kind=>({status:'paid',kind})))
  assert.deepEqual(await errors(),review)
+ assert.deepEqual(await flags(customer),expected)
  console.log('PASS NEX-019B/C finance upgrade',boundary,'prior migrations,',initial.length,'openings')
 }catch(error){
  console.error('FAIL NEX-019B/C',error.message,error.where,error.detail)
