@@ -1239,8 +1239,8 @@ function vNew(){
   let body='';
   if(step===1)body=`<div class="field create-card"><span class="stepno">1</span><h2>Ne yaptırmak istiyorsun?</h2><p class="hint">Kategori veya hizmet adıyla ara.</p><input class="in" id="cat-search" value="${esc(S.catSearch)}" placeholder="Örn. boya, su kaçağı, lastik..." autocomplete="off"><div class="catresults">${cats||'<div class="empty">Aramana uygun hizmet bulunamadı.</div>'}</div></div>`;
   if(step===2)body=`<div class="field create-card step-two-card"><span class="stepno">2</span><h2>Hangi hizmete veya soruna ihtiyacın var?</h2><p class="hint">Birden fazla seçebilirsin.</p><div class="chips">${d.kat?KAT[d.kat].sorunlar.map(x=>`<button class="chip" data-a="toggleSorun" data-v="${esc(x)}" aria-pressed="${d.sorunlar.includes(x)}">${esc(x)}</button>`).join(''):''}</div></div>`;
-  if(step===3)body=`<div class="field create-card step-three-card"><span class="stepno">3</span><label class="lb" for="d-not">${prompt[0]}</label><textarea class="in" id="d-not" maxlength="500" placeholder="${esc(prompt[1])}">${esc(d.not)}</textarea><span class="lb">Ne zaman gelsin?</span><div class="chips">${ZAMAN.map(z=>`<button class="chip" data-a="zaman" data-v="${z}" aria-pressed="${d.zaman===z}">${z}</button>`).join('')}</div></div>`;
-  if(step===4)body=`<div class="field create-card v1c-final-card"><span class="stepno">4</span><h2>Fotoğraf ekle <small class="optional">İsteğe bağlı</small></h2><p class="hint">En fazla 5 fotoğraf, fotoğraf başına en fazla 8 MB.</p>${S.user?`<p class="hint">Sayfayı yenilersen fotoğrafları yeniden eklemen gerekir.</p><div class="photo-picker"><label class="uploadbox" for="d-photos">📷 Fotoğraf seç<input id="d-photos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>${d.photos.length?`<div class="photo-grid">${d.photos.map((x,i)=>`<div class="photo-thumb"><img src="${esc(x.preview)}" alt="Seçilen fotoğraf ${i+1}"><button type="button" data-a="removePhoto" data-v="${i}" aria-label="Fotoğrafı kaldır">×</button></div>`).join('')}</div>`:''}</div>`:'<div class="guest-photo-note">Fotoğrafları giriş yaptıktan sonra ekleyebilirsin. Taslağın kaybolmayacak.</div>'}</div>`;
+  if(step===3)body=`<div class="field create-card step-three-card"><span class="stepno">3</span><label class="lb" for="d-not">${prompt[0]}</label><p class="hint">Açık adresini ve iletişim bilgilerini açıklamaya yazma.</p><textarea class="in" id="d-not" maxlength="500" placeholder="${esc(prompt[1])}">${esc(d.not)}</textarea><span class="lb">Ne zaman gelsin?</span><div class="chips">${ZAMAN.map(z=>`<button class="chip" data-a="zaman" data-v="${z}" aria-pressed="${d.zaman===z}">${z}</button>`).join('')}</div></div>`;
+  if(step===4)body=`<div class="field create-card v1c-final-card"><span class="stepno">4</span><h2>Fotoğraf ekle <small class="optional">İsteğe bağlı</small></h2><p class="hint">En fazla 5 fotoğraf, fotoğraf başına en fazla 8 MB. Fotoğraflarda telefon, açık adres veya kimlik bilgisi paylaşma.</p>${S.user?`<p class="hint">Sayfayı yenilersen fotoğrafları yeniden eklemen gerekir.</p><div class="photo-picker"><label class="uploadbox" for="d-photos">📷 Fotoğraf seç<input id="d-photos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>${d.photos.length?`<div class="photo-grid">${d.photos.map((x,i)=>`<div class="photo-thumb"><img src="${esc(x.preview)}" alt="Seçilen fotoğraf ${i+1}"><button type="button" data-a="removePhoto" data-v="${i}" aria-label="Fotoğrafı kaldır">×</button></div>`).join('')}</div>`:''}</div>`:'<div class="guest-photo-note">Fotoğrafları giriş yaptıktan sonra ekleyebilirsin. Taslağın kaybolmayacak.</div>'}</div>`;
   if(step===5){const districts=districtsFor(d.city);body=`<div class="field create-card v1c-final-card location-card"><span class="stepno">5</span><h2>Nerede?</h2><p class="hint">İl ve ilçe standart listeden seçilir; mahalle isteğe bağlıdır.</p><div class="field two"><div><label class="lb" for="d-city">İl</label><select class="in" id="d-city"><option value="">İl seç</option>${ILLER.map(x=>`<option value="${esc(x)}" ${d.city===x?'selected':''}>${esc(x)}</option>`).join('')}</select></div><div><label class="lb" for="d-district">İlçe</label><select class="in" id="d-district" ${d.city?'':'disabled'}><option value="">İlçe seç</option>${districts.map(x=>`<option value="${esc(x)}" ${d.district===x?'selected':''}>${esc(x)}</option>`).join('')}</select></div><div><label class="lb" for="d-neighborhood">Mahalle <small class="optional">İsteğe bağlı</small></label><input class="in" id="d-neighborhood" maxlength="100" value="${esc(d.neighborhood)}" placeholder="Örn. Güzelyalı" autocomplete="address-level3"></div></div></div>`}
   if(step===6)body=`<div class="field create-card v1c-final-card review-card"><span class="stepno">6</span><h2>Kontrol et ve yayınla</h2><div class="create-review"><div class="create-review-row"><small>Hizmet</small><b>${esc(KAT[d.kat]?.ad||'—')} · ${esc(d.sorunlar.join(', '))}</b></div><div class="create-review-row"><small>Detay ve zaman</small><b>${esc(d.not)} · ${esc(d.zaman)}</b></div><div class="create-review-row"><small>Konum</small><b>${esc([d.neighborhood,d.district,d.city].filter(Boolean).join(', '))}</b></div><div class="create-review-row"><small>Fotoğraf</small><b>${S.user?d.photos.length+' fotoğraf':`Girişten sonra eklenebilir`}</b></div></div></div>${draftExpertPreview(d)}`;
   const nextLabel=step===5?'Kontrol et':step===6?'':'Devam';
@@ -1889,17 +1889,23 @@ const A={
     const ext=await uploadExtension(file,true);
     if(!current())return;
     if(!ext){toast('Geçerli bir PDF, JPG, PNG veya WEBP dosyası kullan.');return}
-    const path=uid()+'/'+crypto.randomUUID()+'.'+ext;
+    const owner=uid();
+    const path=owner+'/'+crypto.randomUUID()+'.'+ext;
     const up=await sb.storage.from('verification-docs').upload(path,file,{contentType:file.type,upsert:false});
+    if(!current())return;
     if(up.error)throw up.error;
-    const r=await sb.from('professional_verifications').insert({user_id:uid(),category,verification_type:type,document_type:doc.trim().slice(0,100),storage_path:path});
+    const r=await sb.from('professional_verifications').insert({user_id:owner,category,verification_type:type,document_type:doc.trim().slice(0,100),storage_path:path});
+    if(!current())return;
     if(r.error){await sb.storage.from('verification-docs').remove([path]);throw r.error}
     await refresh();toast('Belgen incelemeye gönderildi.');
   },
   async openVerificationDoc(v){
     const row=(S.admin&&S.admin.verifications||[]).find(x=>String(x.id)===String(v));if(!row)return;
+    const current=sessionGuard();
     const w=window.open('','_blank');
+    if(w)w.opener=null;
     const r=await sb.storage.from('verification-docs').createSignedUrl(row.storage_path,300);
+    if(!current()||!S.isAdmin){if(w)w.close();return}
     if(r.error){if(w)w.close();throw r.error}
     if(w)w.location=r.data.signedUrl;else location.href=r.data.signedUrl;
   },
