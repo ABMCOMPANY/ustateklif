@@ -61,6 +61,14 @@ try{
   {status:'paid',customer:true,expert:true,closed:true},
   {status:'cash_pending',customer:false,expert:true,closed:false}
  ])
+ const badDiscount=await seed(5,[])
+ const badGross=await seed(6,[])
+ await db.exec(`update public.partners set commission_percent=30 where slug='nex019b';
+   update public.payment_transactions set discount_amount=100,payable_amount=1650,cash_amount=1650
+    where listing_id=${badDiscount};
+   update public.payment_transactions set gross_amount=1800,payable_amount=1583.87,cash_amount=1583.87
+    where listing_id=${badGross};`)
+ const inconsistent=[badDiscount,badGross].map(listing_id=>({listing_id}))
  const before=await history()
  await run(dir+target)
  assert.deepEqual(await history(),before,'Historical rows changed during upgrade')
@@ -76,13 +84,16 @@ try{
  const initial=await journal()
  assert.equal(initial.length,before.payment_transactions.length,'Extra journal entries')
  const errors=()=>rows('select listing_id from finance_internal.reconciliation_errors order by listing_id')
- assert.deepEqual(await errors(),[{listing_id:paid}])
+ assert.deepEqual(await errors(),[{listing_id:paid},...inconsistent])
+ assert.deepEqual(await rows(`select rate::text,commission_kurus::int as amount
+  from finance_internal.journal j join public.payment_transactions t on j.payment_id=t.id
+  where t.listing_id=${pending}`),[{rate:'12.50',amount:19173}])
 
  await run(dir+'20261231001900_reconcile_partial_cash.sql')
- const review=[partial,paid,expertOnly].map(listing_id=>({listing_id}))
+ const review=[partial,paid,expertOnly,badDiscount,badGross].map(listing_id=>({listing_id}))
  assert.deepEqual(await errors(),review)
 
- await run(dir+'20270101000100_cash_review_state.sql')
+ for(const name of files.filter(n=>n>'20261231001900_reconcile_partial_cash.sql'))await run(dir+name)
  const flags=actor=>db.transaction(async tx=>{
    await tx.exec(`set local role authenticated;select set_config('request.jwt.claim.sub','${actor}',true)`)
    return (await tx.query(`select * from public.cash_review_state(array[${pending},${partial},${paid},${expertOnly}]::bigint[]) order by listing_id`)).rows

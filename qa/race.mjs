@@ -3,7 +3,7 @@ import postgres from 'postgres'
 import {randomUUID} from 'node:crypto'
 import {readFileSync,readdirSync} from 'node:fs'
 import assert from 'node:assert/strict'
-import {setup,checks,customer,expert,due} from './finance.mjs'
+import {setup,financeFixture,checks,customer,expert,due} from './finance.mjs'
 const password=process.env.NEX_LOCAL_TEST_PASSWORD
 assert(password,'NEX_LOCAL_TEST_PASSWORD is required')
 const dbName='nex_test_'+randomUUID().replaceAll('-','')
@@ -26,9 +26,11 @@ try{
  await run(checks)
  console.log('PASS SQL suites and finance rollback')
  await run(setup+'commit;')
+ await run(financeFixture(2)+'commit;')
  boot.release()
- const [p]=await db`select id,listing_id from payment_transactions where status='cash_pending' and payable_amount=1533.87`
- const workers=await Promise.all(Array.from({length:8},()=>db.reserve()))
+ const jobs=await db`select id,listing_id from payment_transactions where status='cash_pending' and payable_amount=1533.87 order by listing_id`
+ assert.equal(jobs.length,2)
+ const workers=await Promise.all(Array.from({length:10},()=>db.reserve()))
  try{
  const ids=await Promise.all(workers.map(async (w,i)=>{
   await w`begin`
@@ -36,17 +38,25 @@ try{
   await w`select set_config('request.jwt.claim.sub',${i%2?customer:expert},true)`
   return (await w`select pg_backend_pid() as pid`)[0].pid
  }))
- assert.equal(new Set(ids).size,8)
- await Promise.all(workers.map(async w=>{
-  await w`select public.confirm_cash_payment(${p.listing_id},${due})`
+ assert.equal(new Set(ids).size,10)
+ await Promise.all(workers.map(async (w,i)=>{
+  await w`select public.confirm_cash_payment(${jobs[i<8?0:1].listing_id},${due})`
   await w`commit`
  }))
  }finally{await Promise.all(workers.map(async w=>{await w`rollback`;w.release()}))}
+ for(const p of jobs){
+ // Retry as the customer after an ambiguous response to an already committed operation.
+ await db.begin(async tx=>{
+  await tx`set local role authenticated`
+  await tx`select set_config('request.jwt.claim.sub',${customer},true)`
+  await tx`select public.confirm_cash_payment(${p.listing_id},${due})`
+ })
  const [summary]=await db`select status,(select count(*)::int from finance_internal.journal where payment_id=p.id and kind in ('customer_cash','expert_cash','cash_complete')) as facts,
  (select count(*)::int from payment_events where payment_id=p.id and new_status='paid') as paid from payment_transactions p where id=${p.id}`
  assert.deepEqual({...summary},{status:'paid',facts:3,paid:1})
  assert.equal((await db`select * from finance_internal.reconciliation_errors`).length,0)
- console.log('PASS 8 concurrent confirmations',summary)
+ console.log('PASS concurrent cash and replay',summary)
+ }
 } catch(e){console.error(e.message,e.where);process.exitCode=1}
 finally{
  if(db){await db.end({timeout:2});await control.unsafe('drop database '+dbName)}
