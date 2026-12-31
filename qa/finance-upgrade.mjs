@@ -48,18 +48,20 @@ try{
  const pending=await seed(1,[])
  const partial=await seed(2,[customer])
  const paid=await seed(3,[customer,expert])
+ const expertOnly=await seed(4,[expert])
  await db.exec(`insert into public.payment_attempts(payment_id,customer_id,amount,status)
   select id,customer_id,provider_amount,'failed' from public.payment_transactions
   where method='card' and provider_amount>0 and status='pending_provider'`)
  const states=await rows(`select p.status,c.customer_cash_confirmed_at is not null as customer,
   c.pro_cash_confirmed_at is not null as expert,c.cash_confirmed_at is not null as closed
   from public.payment_transactions p join public.listing_payment_choices c using(listing_id)
-  where p.listing_id in (${pending},${partial},${paid}) and p.cash_amount*100=${due}
+  where p.listing_id in (${pending},${partial},${paid},${expertOnly}) and p.cash_amount*100=${due}
   order by p.listing_id`)
  assert.deepEqual(states,[
   {status:'cash_pending',customer:false,expert:false,closed:false},
   {status:'cash_pending',customer:true,expert:false,closed:false},
-  {status:'paid',customer:true,expert:true,closed:true}
+  {status:'paid',customer:true,expert:true,closed:true},
+  {status:'cash_pending',customer:false,expert:true,closed:false}
  ])
  const before=await history()
  await run(dir+target)
@@ -75,8 +77,12 @@ try{
  const journal=()=>rows('select * from finance_internal.journal order by seq')
  const initial=await journal()
  assert.equal(initial.length,before.payment_transactions.length,'Extra journal entries')
- const errors=()=>rows('select listing_id from finance_internal.reconciliation_errors')
+ const errors=()=>rows('select listing_id from finance_internal.reconciliation_errors order by listing_id')
  assert.deepEqual(await errors(),[{listing_id:paid}])
+
+ await run(dir+'20261231001900_reconcile_partial_cash.sql')
+ const review=[partial,paid,expertOnly].map(listing_id=>({listing_id}))
+ assert.deepEqual(await errors(),review)
 
  async function confirm(id,actor){
   return db.transaction(async tx=>{
@@ -85,7 +91,7 @@ try{
    await tx.query('select public.confirm_cash_payment($1,$2)',[id,due])
   })
  }
- for(const id of [partial,paid]){
+ for(const id of [partial,paid,expertOnly]){
   for(const actor of [customer,expert]){
    await assert.rejects(confirm(id,actor),{code:'PT409',message:/inceleme/})
   }
@@ -93,16 +99,17 @@ try{
  assert.deepEqual(await history(),before)
  assert.deepEqual(await journal(),initial)
  await confirm(pending,customer)
+ assert.deepEqual(await errors(),review)
  await confirm(pending,expert)
  await confirm(pending,expert)
  assert.deepEqual(await rows(`select p.status,j.kind from finance_internal.journal j
   join public.payment_transactions p on p.id=j.payment_id
   where p.listing_id=${pending} order by j.seq`),
   ['opening','customer_cash','expert_cash','cash_complete'].map(kind=>({status:'paid',kind})))
- assert.deepEqual(await errors(),[{listing_id:paid}])
- console.log('PASS NEX-019B finance upgrade',boundary,'prior migrations,',initial.length,'openings')
+ assert.deepEqual(await errors(),review)
+ console.log('PASS NEX-019B/C finance upgrade',boundary,'prior migrations,',initial.length,'openings')
 }catch(error){
- console.error('FAIL NEX-019B',error.message,error.where,error.detail)
+ console.error('FAIL NEX-019B/C',error.message,error.where,error.detail)
  process.exitCode=1
 }finally{
  await db.close()
