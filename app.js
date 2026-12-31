@@ -3,6 +3,8 @@
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uiText=interfaceLanguage.text;
+$('#jump-main').addEventListener('click',()=>$('#app').focus());
+$('#load-update').addEventListener('click',()=>location.reload());
 document.querySelectorAll('[data-language]').forEach(button=>button.addEventListener('click',()=>{
   interfaceLanguage.set(button.dataset.language);
   render();
@@ -2320,6 +2322,12 @@ async function run(a,v,el){
   if(a==='authGo'&&result===true)return;
   render();
   commitNavigation(before,a);
+  if(a==='menuToggle'&&S.menuOpen)$('#quick-menu button')?.focus();
+  if(a==='menuClose'||(a==='menuToggle'&&!S.menuOpen))$('#menubtn')?.focus();
+  if(a==='authGo'||a==='sendQuote'){
+    const error=$('#app [role="alert"]:not([hidden])');
+    if(error){error.tabIndex=-1;error.focus()}
+  }
   if(a==='openAppointment')$('.appointment-head [data-a="closeAppointment"]')?.focus({preventScroll:true});
   if(a==='send'||a==='sendPreMessage'){
     const c=a==='send'?$('#chat-input'):document.getElementById('pre-message-'+v);
@@ -2390,6 +2398,14 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(el)run(el.dataset.a,el.dataset.v,el)});
 document.addEventListener('keydown',e=>{
+  if(e.key==='Tab'&&S.menuOpen&&!$('#quick-menu').hidden){
+    const items=Array.from(document.querySelectorAll('#quick-menu button:not([disabled])'));
+    const index=items.indexOf(document.activeElement);
+    if(index<0||(e.shiftKey?index===0:index===items.length-1)){
+      e.preventDefault();items[e.shiftKey?items.length-1:0]?.focus();
+    }
+    return;
+  }
   if(e.key==='Escape'&&S.menuOpen&&!e.defaultPrevented){
     e.preventDefault();
     run('menuClose').then(()=>$('#menubtn')?.focus());
@@ -2600,7 +2616,8 @@ if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
       let refreshing=false;
       navigator.serviceWorker.addEventListener('controllerchange',()=>{
         if(!hadController||refreshing)return;
-        refreshing=true;location.reload();
+        refreshing=true;
+        $('#update-ready').hidden=false;
       });
       const reg=await navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'});
       const last=Number(sessionStorage.getItem('tamisim-sw-check')||0);

@@ -39,6 +39,9 @@ try{
  await page.reload({waitUntil:'domcontentloaded'})
  await page.locator('[data-a="requireAuth"]:visible').first().waitFor({timeout:5000})
  assert.ok(await page.evaluate(()=>typeof window.supabase?.createClient==='function'))
+ assert.ok(await page.locator('#offline-banner').isVisible())
+ await context.setOffline(false)
+ await page.locator('#offline-banner').waitFor({state:'hidden',timeout:3000})
  assert.deepEqual(errors,[])
  console.log('PASS offline shell and SDK')
 }finally{server.close();await browser.close()}

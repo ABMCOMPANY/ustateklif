@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#102747">
 <meta name="color-scheme" content="light">
-<meta name="tamisim-build" content="v75-responsive-shell">
+<meta name="tamisim-build" content="nex-020-audit03">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -1915,8 +1915,12 @@ body:has(.jobs-page) #bottomnav [data-a=navJobs] span{background:var(--ui-field)
 #app .account-page .account-menu-row.danger{background:#fff5f3}
 .account-page .account-menu-row .menu-icon{background:white;color:#b63f0d}
 #app .account-page .account-logout{background:white!important;border-radius:14px}
+.jump-main{position:fixed;inset-block-start:0;inset-inline-start:12px;transform:translateY(-120%);background:white;color:#143f74;z-index:10001;padding:12px}
+.jump-main:focus{transform:none}
+#update-ready{padding:12px;color:#17345b;background:#fff5df;text-align:center}
+#app:focus{outline:none}
 .lang-choice{display:flex;justify-content:flex-end;gap:3px;padding:4px 14px;align-items:center}
-.lang-choice button{min-height:32px;min-width:46px;padding:4px 10px;color:#17345b;background:white;border:1px solid #ced9e5;border-radius:12px}
+.lang-choice button{min-height:44px;min-width:46px;padding:4px 10px;color:#17345b;background:white;border:1px solid #ced9e5;border-radius:12px}
 .lang-choice [aria-pressed=true]{color:white;background:#143f74}
 :lang(ar) .brand{direction:ltr;unicode-bidi:isolate}
 html[dir=rtl] :is(input,textarea,select,.quick-menu,.account-page,.support-page){text-align:start}
@@ -1928,6 +1932,7 @@ html[dir=rtl] .top .hdr-r .seg button{padding-inline:4px}
 </style>
 </head>
 <body>
+<button class="jump-main" id="jump-main" data-label>İçeriğe geç</button>
 <div class="app">
   <div class="lang-choice" role="group" aria-label="Dil / اللغة" dir="ltr">
     <button type="button" lang="tr" data-language="tr">TR</button>
@@ -1951,14 +1956,15 @@ html[dir=rtl] .top .hdr-r .seg button{padding-inline:4px}
         <button data-a="role" data-v="usta" aria-pressed="false" data-label>Uzman</button>
       </div>
       <button class="notifbtn" id="notifbtn" data-a="notifications" data-local-aria-label="" aria-label="Bildirimler">🔔<span class="notifbadge" id="notifbadge" hidden>0</span></button>
-      <button class="menubtn" id="menubtn" data-a="menuToggle" data-local-aria-label="" aria-label="Menüyü aç" aria-expanded="false"><span></span><span></span><span></span></button>
+      <button class="menubtn" id="menubtn" aria-controls="quick-menu" aria-haspopup="dialog" data-a="menuToggle" data-local-aria-label="" aria-label="Menüyü aç" aria-expanded="false"><span></span><span></span><span></span></button>
     </div>
   </header>
   <button class="menu-backdrop" id="menu-backdrop" data-a="menuClose" data-local-aria-label="" aria-label="Menüyü kapat" hidden></button>
-  <aside class="quick-menu" id="quick-menu" hidden data-local-aria-label="" aria-label="Hızlı menü"></aside>
+  <aside class="quick-menu" id="quick-menu" role="dialog" aria-modal="true" hidden data-local-aria-label="" aria-label="Hızlı menü"></aside>
   <div class="beta-strip"><b>Beta</b><span data-label>Kart tahsilatı henüz aktif değil · Diğer akışlar test edilebilir</span></div>
-  <div id="offline-banner" class="offline-banner" hidden data-label>İnternet bağlantısı yok.</div>
-  <main id="app"></main>
+  <div id="update-ready" role="status" hidden><span data-label>Yeni sürüm hazır. Yenilemeden önce çalışmanı kaydet.</span> <button class="link" type="button" id="load-update" data-label>Yenile</button></div>
+  <div role="status" aria-live="polite" id="offline-banner" class="offline-banner" hidden data-label>İnternet bağlantısı yok.</div>
+  <main id="app" tabindex="-1"></main>
   <nav class="bottomnav" id="bottomnav" hidden data-local-aria-label="" aria-label="Ana menü"><button data-a="navHome"><span aria-hidden="true">⌂</span><small data-label>Ana Sayfa</small></button><button data-a="navJobs"><span aria-hidden="true">▤</span><small data-label>İlanlarım</small></button><button class="navplus" data-a="newIlan" data-local-aria-label="" aria-label="Yeni ilan oluştur"><span aria-hidden="true">＋</span></button><button data-a="notifications"><span aria-hidden="true">♢</span><small data-label>Bildirimler</small></button><button data-a="account"><span aria-hidden="true">○</span><small data-label>Profil</small></button></nav>
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>

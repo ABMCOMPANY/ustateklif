@@ -2,6 +2,8 @@ const interfaceLanguage=(()=>{
   let lang='tr';
   try{if(localStorage.getItem('tamisim.language')==='ar')lang='ar'}catch{}
   const labels={
+  "İçeriğe geç":"انتقل إلى المحتوى",
+  "Yeni sürüm hazır. Yenilemeden önce çalışmanı kaydet.":"إصدار جديد متوفر. احفظ عملك قبل التحديث.",
   "İlan vermek ücretsiz. Gelen teklifleri karşılaştır, sana uygun uzmanı seç.":"النشر مجاني. قارن العروض واختر المختص الأنسب.",
   "Beta döneminde gerçek kart tahsilatı aktif değildir.":"الدفع الفعلي بالبطاقة غير متاح في النسخة التجريبية.",
   "Her adımda yalnız gerekli bilgiyi isteyeceğiz.":"سنطلب المعلومات الضرورية فقط في كل خطوة.",
