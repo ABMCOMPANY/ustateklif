@@ -50,6 +50,10 @@ try{
  }))
  const finance=await page.evaluate(async()=>{
    const {D,A,paymentPlan,promoDiscount,sb}=window.testDraft
+   let attempted=false
+   sb.functions={invoke:async()=>{attempted=true;return {}}}
+   await A.startCardPayment(7)
+   if(attempted)return false
    const job={id:7,status:'chosen'},q={price:1750}
    const discount=promoDiscount(q,{discount_type:'percent',discount_value:'12.35'})
    const plan={method:'cash',discount_amount:discount}

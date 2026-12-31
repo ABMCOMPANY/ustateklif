@@ -28,7 +28,9 @@ async function seed(index,actors){
               .replaceAll('00000000-0000-4000-',`0000000${index}-0000-4000-`)
  if(index===1){
   // Use the second listing for a provider plan without contacting a provider.
-  sql=sql.replace(/(select legacy_listing_id,[^;]*?)array\['cash'\]/i,"$1array['card']")
+  sql=sql.replace('insert into public.listings(owner,', 'insert into public.listings(partner_id,owner,')
+         .replace(/values\s*\(\s*'2e687688-/, "values ((select id from public.partners where slug='nex019b'),'2e687688-")
+         .replace(/(select legacy_listing_id,[^;]*?)array\['cash'\]/i,"$1array['card']")
          .replace("legacy_quote_id,'cash'","legacy_quote_id,'card'")
  }
  await db.exec(sql)
@@ -45,7 +47,12 @@ try{
  await run('qa/bootstrap.sql')
  for(const name of files.slice(0,boundary))await run(dir+name)
  await run('qa/users.sql')
+ await db.exec("insert into public.partners(name,slug,commission_percent) values ('Synthetic','nex019b',12.50)")
  const pending=await seed(1,[])
+ assert.deepEqual(await rows(`select (gross_amount*100)::int gross,(discount_amount*100)::int discount,
+    (payable_amount*100)::int due,(platform_commission_amount*100)::int commission
+    from public.payment_transactions where listing_id=${pending} and commission_percent=12.50`),
+   [{gross:175000,discount:21613,due:153387,commission:19173}])
  const partial=await seed(2,[customer])
  const paid=await seed(3,[customer,expert])
  const expertOnly=await seed(4,[expert])

@@ -27,7 +27,6 @@ try{
  const backup=await source.dumpDataDir()
  await source.exec("delete from storage.objects where name='synthetic/photo.png'")
  assert.notDeepEqual((await source.query('select * from storage.objects')).rows.length,before['storage.objects'].length)
- const start=performance.now()
  restored=new PGlite({loadDataDir:backup})
  await restored.waitReady
  assert.deepEqual(await inventory(restored),before)
@@ -38,7 +37,7 @@ try{
  await restored.exec('rollback')
  assert.deepEqual(await alarms(),[])
  assert.deepEqual(await inventory(restored),before)
- console.log('PASS local snapshot, metadata, reconciliation and rollback (ms)',Math.round(performance.now()-start))
+ console.log('PASS local snapshot, metadata, reconciliation and rollback')
 }finally{
  await restored?.close()
  await source.close()

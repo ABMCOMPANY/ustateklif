@@ -2077,11 +2077,8 @@ const A={
     if(r.error){toast(r.error.message||'Puan ve yorum kaydedilemedi.');return}
     delete S.reviewRequestIds[id];delete S.reviewDrafts[id];await refresh();toast('Doğrulanmış iş yorumun kaydedildi.');
   },
-  async startCardPayment(v){
-    const r=await sb.functions.invoke('payment-start',{body:{listing_id:+v}});
-    if(r.error){toast(r.error.message||'Ödeme başlatılamadı.');return}
-    const x=r.data||{};
-    toast(x.message||'Ödeme altyapısı hazır değil.');
+  startCardPayment(){
+    toast('Kart ve kapora tahsilatı kapalı.');
   },
   async applySelectedPromo(v){
     const inp=document.getElementById('selected-promo-'+v);

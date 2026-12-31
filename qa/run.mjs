@@ -10,7 +10,13 @@ try{
  console.log((await db.query('show server_version')).rows)
  await run('qa/bootstrap.sql')
  const files=readdirSync('supabase/migrations').filter(x=>x.endsWith('.sql')).sort()
- for(const name of files)await run('supabase/migrations/'+name)
+ for(const name of files){
+  await run('supabase/migrations/'+name)
+  if(name==='20261230001900_finance_integrity.sql'){
+   const {rows}=await db.query('select 1 from finance_internal.journal union all select 1 from finance_internal.reconciliation_errors')
+   if(rows.length)throw Error('Unexpected journal or reconciliation rows after empty upgrade')
+  }
+ }
  console.log('PASS migrations',files.length)
  await run('qa/users.sql')
  for(const test of readdirSync('tests').filter(x=>x.endsWith('.sql'))){
