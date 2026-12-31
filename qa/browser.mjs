@@ -12,7 +12,7 @@ try{
  await page.route('**/*',async r=>{
    if(r.request().url()===base+'/app.js'){
      const res=await r.fetch()
-     return r.fulfill({response:res,body:(await res.text()).replace('if(false&&location.protocol','window.testDraft={S,A,D,render,signListingPhotos,uploadExtension,paymentPlan,promoDiscount,blankDraft,persistListingDraft,readListingDraft,sb};if(false&&location.protocol')})
+     return r.fulfill({response:res,body:(await res.text()).replace('let authEventNumber=0','window.authEvent=applyAuthEvent;let authEventNumber=0').replace('if(false&&location.protocol','window.testDraft={S,A,D,render,signListingPhotos,uploadExtension,paymentPlan,promoDiscount,blankDraft,persistListingDraft,readListingDraft,sb};if(false&&location.protocol')})
    }
    return r.request().url().startsWith(base+'/')?r.continue():r.abort()
  })
@@ -114,6 +114,26 @@ try{
    }
  }
  assert.deepEqual(errors,[])
+ if(width===360)await page.evaluate(async()=>{
+   const {S,A,sb}=window.testDraft
+   const empty=new Proxy({},{get:(_,key)=>key==='then'?(ok,fail)=>Promise.resolve({data:[],error:null}).then(ok,fail):()=>empty})
+   sb.rpc=async()=>({data:[]})
+   sb.channel=()=>empty
+   for(const logout of [true,false]){
+     let resolve
+     const pending=new Promise(r=>resolve=r)
+     sb.from=()=>({select:()=>({eq:()=>({order:()=>({limit:()=>pending})})})})
+     S.supportDraft.message='synthetic previous user'
+     S.expertDraft={title:'previous user'}
+     const stale=A.supportRefresh()
+     if(logout)window.authEvent('SIGNED_OUT',null)
+     sb.from=()=>empty
+     window.authEvent('SIGNED_IN',{user:{id:crypto.randomUUID()}})
+     resolve({data:[{subject:'previous user'}]})
+     await stale
+     if(S.supportDraft.message||S.supportRequests.length||S.expertDraft)throw Error('account isolation')
+   }
+ })
  await page.close()
  }
 }finally{server.close();await browser.close()}

@@ -210,6 +210,20 @@ let D=emptyD();
 
 const uid=()=>S.user&&S.user.id;
 let sessionEpoch=0;
+function resetAccountState(){
+  sessionEpoch++;
+  clearTimeout(kickT);
+  appointmentFeedback=null;
+  Object.assign(S,{
+    supportDraft:{category:'general',subject:'',message:''},supportRequests:[],
+    admin:null,partnerJobs:[],partnerDash:null,expertDraft:null,expertEditing:false,
+    reviewDrafts:{},reviewRequestIds:{},preDrafts:{},preRequestIds:{},preThread:null,
+    appointmentDrafts:{},workflowRequestIds:{},messageRetry:null,conversationFeedback:null,
+    payPick:{},promoApplied:{},menuOpen:false,sel:null,recovery:false,page:'main',
+    auth:{name:'',email:'',pass:'',terms:false}
+  });
+  document.getElementById('app')?.replaceChildren();
+}
 function sessionGuard(){
   const epoch=sessionEpoch,owner=uid();
   return ()=>epoch===sessionEpoch&&owner===uid();
@@ -1576,6 +1590,7 @@ function vAdmin(){
   </div>`;
 }
 async function loadAdmin(){
+    const current=sessionGuard();
   if(!S.isAdmin)return;
   const [dr,rr,vr,pa,partnerStatsRes,pay,payStats,attempts,deletions,support]=await Promise.all([
     sb.rpc('admin_dashboard'),
@@ -1593,6 +1608,7 @@ async function loadAdmin(){
   const ids=[...new Set([...(rr.data||[]).flatMap(x=>[x.reported_id,x.reporter_id]),...(vr.data||[]).map(x=>x.user_id),...(pay.data||[]).flatMap(x=>[x.customer_id,x.pro_id]),...(deletions.data||[]).map(x=>x.user_id),...(support.data||[]).map(x=>x.user_id)])];
   let profileRows=[];if(ids.length){const pr=await sb.from('profiles').select('id,name,phone_verified,identity_verified,vocational_verified,business_verified,account_status').in('id',ids);if(pr.error)throw pr.error;profileRows=pr.data||[]}
   const profiles={};profileRows.forEach(x=>profiles[x.id]=x);
+  if(!current()||!S.isAdmin)return;
   S.admin={stats:dr.data||{},reports:rr.data||[],verifications:vr.data||[],partners:pa.data||[],partnerStats:partnerStatsRes.data||[],payments:pay.data||[],paymentStats:payStats.data||{},paymentAttempts:attempts.data||[],deletions:deletions.data||[],support:support.data||[],profiles};
 }
 function vPartnerPanel(){
@@ -1605,9 +1621,11 @@ function vPartnerPanel(){
   return `<div class="service-page partner-page"><button class="partner-back" data-a="closePartnerPanel"><span class="partner-back-ico">←</span><span><b>Hesabıma dön</b><small>Profil ve hesap ayarlarına geri git</small></span></button><div class="pagehead partner-pagehead"><div><span class="section-kicker">Kurumsal partner</span><h1>${esc(x.partner_name||'Partner paneli')}</h1><p>@${esc(x.partner_slug||'')} · ${esc(x.member_role||'viewer')}</p><div class="partner-category-badges panel">${partnerCategoryBadges(partnerRow)}</div></div><span class="company-symbol">${symbol('M5 21V3h14v18h-5v-5h-4v5ZM8 7h1m5 0h1m-7 4h1m5 0h1')}</span><button class="btn ghost sm" data-a="partnerRefresh">${symbol('M20 5v6h-6m5-2a8 8 0 1 0 0 7')} Yenile</button></div>${cards}${money}<h2>Yönlendirilen işler</h2>${rows||'<div class="empty">Henüz partner işi yok.</div>'}</div>`;
 }
 async function loadPartnerPanel(){
+    const current=sessionGuard();
   if(!S.partnerCtx)return;
   const [d,j]=await Promise.all([sb.rpc('my_partner_dashboard'),sb.rpc('my_partner_jobs')]);
   if(d.error)throw d.error;if(j.error)throw j.error;
+  if(!current()||!S.partnerCtx)return;
   S.partnerDash=d.data||[];S.partnerJobs=j.data||[];
 }
 function vNotifications(){
@@ -1718,18 +1736,22 @@ const A={
   closeExperts(){S.page='main';S.menuOpen=false},
   expertFilter(v){S.expertFilter=KAT[v]?v:'hepsi'},
   showAuth(){S.guestAuth=true;S.pendingAction=null;S.authErr='';S.authInfo='';S.confirmationEmail=''},
-  async support(){S.menuOpen=false;await A.supportRefresh();S.page='support'},
+  async support(){const current=sessionGuard();S.menuOpen=false;await A.supportRefresh();if(current())S.page='support'},
   closeSupport(){S.page='account'},
   async supportRefresh(){
+    const current=sessionGuard();
     const r=await sb.from('support_requests').select('*').eq('user_id',uid()).order('created_at',{ascending:false}).limit(50);
+    if(!current())return;
     if(r.error)throw r.error;S.supportRequests=r.data||[];
   },
   async sendSupport(){
+    const current=sessionGuard();
     const d=S.supportDraft,subject=String(d.subject||'').trim(),message=String(d.message||'').trim();
     if(subject.length<3){toast('Başlık en az 3 karakter olmalı.');return}
     if(message.length<10){toast('Açıklama en az 10 karakter olmalı.');return}
     const r=await sb.from('support_requests').insert({user_id:uid(),category:d.category,subject:subject.slice(0,120),message:message.slice(0,2000)});
     if(r.error)throw r.error;
+    if(!current())return;
     S.supportDraft={category:'general',subject:'',message:''};await A.supportRefresh();toast('Destek talebin alındı.');
   },
   retryBoot(){S.bootError='';boot()},
@@ -2446,7 +2468,7 @@ if(sb){
         const authHistorySteps=continued&&authState&&authState.app===NAV_STATE_KEY&&authState.guestAuth?(authDepth>1?2:authDepth):0;
         S.quoteDrafts.clear();S.quoteFor=null;S.q=null;
         S.acct=null;
-        sessionEpoch++;S.messageRetry=null;
+        resetAccountState();
         if(S.user){clearListingDraft(uid());unsubscribe()}
         D=emptyD();S.profile=null;S.expertsLoaded=false;
         S.isAdmin=false;S.partnerCtx=null;S.bootError='';S.loading=true;
@@ -2464,7 +2486,7 @@ if(sb){
       }
     }else{
       if(S.user){
-        sessionEpoch++;S.messageRetry=null;
+        resetAccountState();
         S.isAdmin=false;S.partnerCtx=null;S.bootError='';S.expertsLoaded=false;
         if(ev==='SIGNED_OUT'){
           clearGuestDraft();
