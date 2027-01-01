@@ -11,6 +11,10 @@ begin
   insert into auth.users(id,email,raw_user_meta_data) values(subject_id,subject_id::text||'@example.invalid','{}');
   insert into public.account_deletion_requests(user_id,reason) values (subject_id,'synthetic') returning id into deletion_id;
   insert into public.support_requests(user_id,subject,message) values (customer,'Synthetic','Synthetic case') returning id into support_id;
+  update public.support_requests set created_at='2027-01-01 14:00+03' where id=support_id;
+  if (select response_due_at from public.support_requests where id=support_id) is distinct from '2027-01-04 14:00+03'::timestamptz then raise exception 'Weekend target'; end if;
+  update public.support_requests set category='safety' where id=support_id;
+  if (select response_due_at from public.support_requests where id=support_id) is distinct from '2027-01-01 15:00+03'::timestamptz then raise exception 'Safety target'; end if;
   perform set_config('request.jwt.claim.sub',operator::text,true);
   set local role authenticated;
   begin
@@ -44,6 +48,10 @@ begin
   set local role authenticated;
   perform public.admin_set_deletion_request_status(deletion_id,'completed','SYNTHETIC-01');
   perform public.admin_update_support_request(support_id,'resolved','Synthetic answer');
+  begin
+    perform public.admin_update_support_request(support_id,'resolved','Another answer');
+    raise exception 'Overwrote final answer';
+  exception when sqlstate 'PT409' then null; end;
   reset role;
   if (select count(*) from expert_security.case_events where actor=operator and request_id in(deletion_id,support_id))<>3 then
     raise exception 'Missing case records';

@@ -1143,8 +1143,14 @@ function vAuth(){
     ${up?'<p class="auth-beta-note" data-label>Beta döneminde gerçek kart tahsilatı aktif değildir.</p>':''}
   </div>`;
 }
+function supportTarget(x){
+  if(!x.response_due_at)return '';
+  const date=new Date(x.response_due_at);
+  const formatted=date.toLocaleString(interfaceLanguage.locale(),{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Istanbul'});
+  return '<p class="small"><strong>'+uiText(x.category==='safety'?'Güvenlik':'Destek')+' · '+uiText(date.getTime()<Date.now()?'Yanıt süresi aşıldı':'Yanıt hedefi')+'</strong> <bdi>'+esc(formatted)+'</bdi> · '+uiText('Türkiye saati')+'</p>';
+}
 function vSupport(){
-  const rows=(S.supportRequests||[]).map(x=>`<article class="support-item"><div class="qhead"><div><h3>${esc(x.subject)}</h3>${x.appointment_listing_id?`<small>İş #${esc(x.appointment_listing_id)} · ${esc(uiText(appointmentIssues[x.appointment_issue]))}</small>`:''}<p class="muted small">${esc({general:'Genel',payment:'Ödeme',account:'Hesap',safety:'Güvenlik',technical:'Teknik',partner:'Partner'}[x.category]||x.category)} · ${ago(x.created_at)}</p></div><span data-label class="pill ${x.status==='resolved'||x.status==='closed'?'good':x.status==='in_progress'?'amber':''}">${x.status==='open'?'Açık':x.status==='in_progress'?'İnceleniyor':x.status==='resolved'?'Çözüldü':'Kapalı'}</span></div><p class="qnote">${esc(x.message)}</p>${x.admin_response?`<div class="support-reply"><b data-label>Tamİşim yanıtı</b><p>${esc(x.admin_response)}</p></div>`:''}</article>`).join('');
+  const rows=(S.supportRequests||[]).map(x=>`<article class="support-item"><div class="qhead"><div><h3>${esc(x.subject)}</h3>${x.appointment_listing_id?`<small>İş #${esc(x.appointment_listing_id)} · ${esc(uiText(appointmentIssues[x.appointment_issue]))}</small>`:''}<p class="muted small">${esc(uiText({general:'Genel',payment:'Ödeme',account:'Hesap',safety:'Güvenlik',technical:'Teknik',partner:'Partner'}[x.category]||x.category))} · ${ago(x.created_at)}</p></div><span data-label class="pill ${x.status==='resolved'||x.status==='closed'?'good':x.status==='in_progress'?'amber':''}">${x.status==='open'?'Açık':x.status==='in_progress'?'İnceleniyor':x.status==='resolved'?'Çözüldü':'Kapalı'}</span></div><p class="qnote">${esc(x.message)}</p>${x.admin_response?`<div class="support-reply"><b data-label>Tamİşim yanıtı</b><p>${esc(x.admin_response)}</p></div>`:''}</article>`).join('');
   return `<div class="service-page support-page"><button class="page-back" data-a="closeSupport" data-label>← Hesabıma dön</button>
   <div class="pagehead"><div><span class="eyebrow" data-label>Yardım</span><h1 data-label>Destek merkezi</h1><p class="lede" data-label>Teknik sorun, hesap, ödeme veya güvenlik konularını buradan iletebilirsin.</p></div><button class="btn ghost sm" data-a="supportRefresh" data-label>Yenile</button></div>
   <section class="legal-card support-form"><h2 data-label>Yeni destek talebi</h2>
@@ -1717,7 +1723,7 @@ function vAdmin(){
   const payCommission=Number(payStats.commission||0);
   const payPending=Number(payStats.pending||0);
   const payRows=payments.map(x=>{const cu=a.profiles[x.customer_id]||{},pr=a.profiles[x.pro_id]||{},at=latestAttempt[x.id];return `<article class="quote payment-admin"><div class="qhead"><div><h3>İş #${x.listing_id}</h3><p class="muted small">${esc(cu.name||'Müşteri')} → ${esc(pr.name||'Uzman')} · ${ago(x.created_at)}</p></div><span class="pill ${x.status==='paid'?'good':x.status==='failed'?'amber':''}">${esc(PAYMENT_STATUS[x.status]||x.status)}</span></div><div class="payment-admin-grid"><span>Net tutar <b>${x.payable_amount==null?'—':tl(x.payable_amount)}</b></span><span>Kart/online <b>${tl(x.provider_amount||0)}</b></span><span>Nakit <b>${tl(x.cash_amount||0)}</b></span><span>Komisyon <b>${tl(x.platform_commission_amount||0)}</b></span></div><p class="muted small">${esc(PAYMENTS[x.method]&&PAYMENTS[x.method].label||x.method)}${x.provider?' · '+esc(x.provider):''}</p>${at?`<div class="attempt-note"><span>Son ödeme denemesi</span><b>${esc(at.status)}</b><small>${ago(at.created_at)}${at.error_message?' · '+esc(at.error_message):''}</small></div>`:''}</article>`}).join('');
-  const supportRows=(a.support||[]).map(x=>{const p=a.profiles[x.user_id]||{};return `<article class="quote support-admin"><div class="qhead"><div><h3>${esc(x.subject)}</h3>${x.appointment_listing_id?`<small>İş #${esc(x.appointment_listing_id)} · ${esc(uiText(appointmentIssues[x.appointment_issue]))}</small>`:''}<p class="muted small">${esc(p.name||'Kullanıcı')} · ${ago(x.created_at)}</p></div><span class="pill ${x.status==='resolved'||x.status==='closed'?'good':x.status==='in_progress'?'amber':''}">${x.status}</span></div><p class="qnote">${esc(x.message)}</p>${x.admin_response?`<p class="muted small">Yanıt: ${esc(x.admin_response)}</p>`:''}<div class="foot">${x.appointment_issue&&['open','in_progress'].includes(x.status)?`<button class="btn ghost sm" data-a="adminSupport" data-v="${x.id}|release">Randevuyu iptal et ve yeniden planlamaya aç</button>`:''}${x.status==='open'?'<button class="btn ghost sm" data-a="adminSupport" data-v="'+x.id+'|in_progress">İşleme al</button>':''}${!['resolved','closed'].includes(x.status)?'<button class="btn ghost sm" data-a="adminSupport" data-v="'+x.id+'|resolved">Yanıtla & çöz</button>':''}</div></article>`}).join('');
+  const supportRows=(a.support||[]).map(x=>{const p=a.profiles[x.user_id]||{};return `<article class="quote support-admin"><div class="qhead"><div><h3>${esc(x.subject)}</h3>${x.appointment_listing_id?`<small>${uiText("İş")} #${esc(x.appointment_listing_id)} · ${esc(uiText(appointmentIssues[x.appointment_issue]))}</small>`:''}<p class="muted small">${esc(p.name||'Kullanıcı')} · ${ago(x.created_at)}</p></div><span class="pill ${x.status==='resolved'||x.status==='closed'?'good':x.status==='in_progress'?'amber':''}" data-label>${({open:"Açık",in_progress:"İnceleniyor",resolved:"Çözüldü",closed:"Kapalı"})[x.status]}</span></div>${supportTarget(x)}<p class="qnote">${esc(x.message)}</p>${x.admin_response?`<p class="muted small">${uiText("Yanıt")} · ${esc(x.admin_response)}</p>`:''}<div class="foot">${x.appointment_issue&&['open','in_progress'].includes(x.status)?`<button class="btn ghost sm" data-a="adminSupport" data-label data-v="${x.id}|release">Randevuyu iptal et ve yeniden planlamaya aç</button>`:''}${x.status==='open'?'<button class="btn ghost sm" data-a="adminSupport" data-label data-v="'+x.id+'|in_progress">İşleme al</button>':''}${!['resolved','closed'].includes(x.status)?'<button class="btn ghost sm" data-a="adminSupport" data-label data-v="'+x.id+'|resolved">Yanıtla ve çöz</button>':''}</div></article>`}).join('');
   const deletionRows=(a.deletions||[]).map(x=>{const p=a.profiles[x.user_id]||{};return `<article class="quote deletion-admin"><div class="qhead"><div><h3>${esc(p.name||uiText('Kullanıcı'))}</h3><p class="muted small">${ago(x.created_at)} · ${uiText("Kayıt numarası")} <bdi>${esc(x.id)}</bdi></p></div><span class="pill ${x.status==='completed'?'good':x.status==='pending'?'amber':''}">${uiText(x.status==='pending'?'Bekliyor':x.status==='processing'?'İşleniyor':x.status==='completed'?'Tamamlandı':'Reddedildi')}</span></div>${x.reason?`<p class="qnote">${esc(x.reason)}</p>`:''}${x.admin_note?`<p class="muted small">${uiText("Not")} · ${esc(x.admin_note)}</p>`:''}<div class="foot">${x.status==='pending'?'<button class="btn ghost sm" data-a="adminDeletion" data-label data-v="'+x.id+'|processing">İşleme al</button>':''}${x.status==='processing'&&!x.user_id?'<button class="btn ghost sm" data-a="adminDeletion" data-label data-v="'+x.id+'|completed">İşlem kaydıyla kapat</button>':''}${x.user_id&&['pending','processing'].includes(x.status)?'<button class="btn ghost sm" data-a="adminDeletion" data-label data-v="'+x.id+'|rejected">Reddet</button>':''}</div></article>`}).join('');
   const accounts=Object.values(a.profiles||{}).map(p=>{
     const name=p.name||'Kullanıcı';
@@ -1731,19 +1737,19 @@ function vAdmin(){
     <button class="btn ghost sm" data-a="adminRefresh">${icon('<path d="M20 6v5h-5"/><path d="M19 10a7.5 7.5 0 1 0-1 7"/>')} Yenile</button>
   </div>${cards}
   <h2>Ödeme operasyonu</h2><div class="field payment-admin-summary"><div><span>Kayıtlı ödeme</span><b>${Number(payStats.payments||payments.length)}</b></div><div><span>Bekleyen</span><b>${payPending}</b></div><div><span>Net hacim</span><b>${tl(payGross)}</b></div><div><span>Tahmini komisyon</span><b>${tl(payCommission)}</b></div></div>
-  <section class="admin-queue"><header><h2>Şikâyet kuyruğu</h2>${!rows&&!st.open_reports?'<span class="admin-status">Kuyruk boş</span>':''}</header>
+  <section class="admin-queue"><header><h2 data-label>Şikâyet kuyruğu</h2>${!rows&&!st.open_reports?'<span class="admin-status" data-label>Kuyruk boş</span>':''}</header>
     ${rows||`<div class="empty queue-empty"><span class="queue-mark">${icon('<path d="m5 12 4 4L19 6"/>')}</span><strong>${st.open_reports?'Şikâyet kaydı listelenemedi':'Bekleyen şikâyet yok'}</strong><span>Şikâyet kayıtları burada listelenir.</span></div>`}
   </section>
-  <h2>İş ve ödeme kayıtları</h2>${payRows||'<div class="empty">Henüz ödeme kaydı yok.</div>'}
-  <section class="admin-accounts"><h2>Hesap denetimi</h2>${accounts?`<ul data-local-aria-label="" aria-label="Yönetim kayıtlarında yer alan hesaplar">${accounts}</ul>`:'<div class="empty">İncelenecek hesap kaydı yok.</div>'}</section>
-  <h2>Belge doğrulama</h2>${vers||'<div class="empty">Doğrulama başvurusu yok.</div>'}
-  <h2>Kurumsal partnerler</h2><div class="field partner-form"><div class="two"><div><label class="lb" for="partner-name">Şirket adı</label><input class="in" id="partner-name" placeholder="Örn. Koçtaş"></div><div><label class="lb" for="partner-slug">Kısa ad</label><input class="in" id="partner-slug" placeholder="koctas" autocapitalize="off"></div></div>${partnerCategoryPicker('partner-new',[],false)}<button class="btn partner-add-btn" data-a="addPartner">Partner ekle</button></div>${partners||'<div class="empty">Henüz kurumsal partner yok.</div>'}
-  <h2>Destek talepleri</h2>${supportRows||'<div class="empty">Destek talebi yok.</div>'}
+  <h2 data-label>İş ve ödeme kayıtları</h2>${payRows||'<div class="empty" data-label>Henüz ödeme kaydı yok.</div>'}
+  <section class="admin-accounts"><h2 data-label>Hesap denetimi</h2>${accounts?`<ul data-local-aria-label="" aria-label="Yönetim kayıtlarında yer alan hesaplar">${accounts}</ul>`:'<div class="empty" data-label>İncelenecek hesap kaydı yok.</div>'}</section>
+  <h2 data-label>Belge doğrulama</h2>${vers||'<div class="empty" data-label>Doğrulama başvurusu yok.</div>'}
+  <h2 data-label>Kurumsal partnerler</h2><div class="field partner-form"><div class="two"><div><label class="lb" for="partner-name" data-label>Şirket adı</label><input class="in" id="partner-name" placeholder="Örn. Koçtaş"></div><div><label class="lb" for="partner-slug" data-label>Kısa ad</label><input class="in" id="partner-slug" placeholder="koctas" autocapitalize="off"></div></div>${partnerCategoryPicker('partner-new',[],false)}<button class="btn partner-add-btn" data-a="addPartner" data-label>Partner ekle</button></div>${partners||'<div class="empty" data-label>Henüz kurumsal partner yok.</div>'}
+  <h2 data-label>Destek talepleri</h2>${supportRows||'<div class="empty" data-label>Destek talebi yok.</div>'}
   <h2 data-label>Hesap silme talepleri</h2>${deletionRows||'<div class="empty" data-label>Açık hesap silme talebi yok.</div>'}
   <nav data-local-aria-label="" aria-label="Talep sayfaları">
-    ${S.adminOffset?'<button class="btn ghost" data-a="adminPage" data-v="prev">Önceki sayfa</button>':''}
-    <span>Talep sayfası ${1+(S.adminOffset||0)/100}</span>
-    ${[a.support,a.deletions,a.reports,a.verifications].some(list=>list?.length===100)?'<button class="btn ghost" data-a="adminPage" data-v="next">Sonraki sayfa</button>':''}
+    ${S.adminOffset?'<button class="btn ghost" data-a="adminPage" data-v="prev" data-label>Önceki sayfa</button>':''}
+    <span>${uiText("Talep sayfası")} ${(1+(S.adminOffset||0)/100).toLocaleString(interfaceLanguage.locale())}</span>
+    ${[a.support,a.deletions,a.reports,a.verifications].some(list=>list?.length===100)?'<button class="btn ghost" data-a="adminPage" data-v="next" data-label>Sonraki sayfa</button>':''}
   </nav>
   </div>`;
 }
@@ -1760,7 +1766,7 @@ async function loadAdmin(offset=S.adminOffset||0){
     sb.rpc('admin_payment_stats'),
     sb.from('payment_attempts').select('id,payment_id,provider,amount,currency,status,error_code,error_message,created_at,updated_at').order('created_at',{ascending:false}).limit(200),
     sb.from('account_deletion_requests').select('*').order('created_at',{ascending:false}).order('id',{ascending:false}).range(offset,offset+99),
-    sb.from('support_requests').select('*').order('created_at',{ascending:false}).order('id',{ascending:false}).range(offset,offset+99)
+    sb.from('support_requests').select('*').order('response_due_at',{ascending:true,nullsFirst:false}).order('created_at',{ascending:false}).order('id',{ascending:false}).range(offset,offset+99)
   ]);
   if(dr.error)throw dr.error;if(rr.error)throw rr.error;if(vr.error)throw vr.error;if(pa.error)throw pa.error;if(partnerStatsRes.error)throw partnerStatsRes.error;if(pay.error)throw pay.error;if(payStats.error)throw payStats.error;if(attempts.error)throw attempts.error;if(deletions.error)throw deletions.error;if(support.error)throw support.error;
   const ids=[...new Set([...(rr.data||[]).flatMap(x=>[x.reported_id,x.reporter_id]),...(vr.data||[]).map(x=>x.user_id),...(pay.data||[]).flatMap(x=>[x.customer_id,x.pro_id]),...(deletions.data||[]).map(x=>x.user_id).filter(Boolean),...(support.data||[]).map(x=>x.user_id)])];
@@ -1941,8 +1947,8 @@ const A={
   closeLegal(){S.page=S.user?'account':'main';if(!S.user)S.guestAuth=true},
   async requestDeletion(){
     if(!S.user)return;
-    if(!confirm('Hesap silme talebi göndermek istiyor musun? Aktif işler varsa önce tamamlaman gerekebilir.'))return;
-    const reason=prompt('İstersen ayrılma nedenini yazabilirsin:')||null;
+    if(!confirm(uiText('Hesap silme talebi göndermek istiyor musun? Aktif işler varsa önce tamamlaman gerekebilir.')))return;
+    const reason=prompt(uiText('İstersen ayrılma nedenini yazabilirsin:'))||null;
     const r=await sb.from('account_deletion_requests').insert({user_id:uid(),reason:reason&&reason.trim().slice(0,500)||null});
     if(r.error){
       if(String(r.error.message||'').toLowerCase().includes('duplicate')){toast('Zaten açık bir hesap silme talebin var.');return}
@@ -2025,22 +2031,24 @@ const A={
   async adminSupport(v){
     const [id,status]=String(v).split('|');if(!id||!status)return;
     if(status==='release'){
-      const answer=prompt('Yalnızca randevu iptal edilir. İş ve ödeme bilgileri korunur. Talep sahibine iletilecek gerekçe:')?.trim();
+      const answer=prompt(uiText('Yalnızca randevu iptal edilir. İş ve ödeme bilgileri korunur. Talep sahibine iletilecek gerekçe:'))?.trim();
       if(!answer)return;
       const r=await sb.rpc('release_appointment_slot',{ticket:id,answer});
       if(r.error){toast(r.error.code==='PT409'?'Randevu değişti veya iş başladı. Talebi yeniden incele.':'Randevu değiştirilemedi.');return}
       await loadAdmin();return
     }
-    let response=null;if(status==='resolved')response=prompt('Kullanıcıya gönderilecek yanıt:')||null;
+    let response=null;if(status==='resolved')response=prompt(uiText('Kullanıcıya gönderilecek yanıt:'))||null;
     if(status==='resolved'&&!response?.trim())return;
     const r=await sb.rpc('admin_update_support_request',{p_request_id:id,p_status:status,p_response:response});
-    if(r.error)throw r.error;await loadAdmin();toast('Destek talebi güncellendi.');
+    if(r.error?.code==='PT409'){await loadAdmin();toast(uiText('Talep değişti veya işlem yetkin yok.'));return}
+    if(r.error?.code==='23514'){toast(uiText('Yanıt 1–2000 karakter olmalı.'));return}
+    if(r.error)throw r.error;await loadAdmin();toast(uiText('Destek talebi güncellendi.'));
   },
   async adminDeletion(v){
     const [id,status]=String(v).split('|');if(!id||!status)return;
-    let note=null;if(status==='rejected')note=prompt('Red nedeni (isteğe bağlı):')||null;
+    let note=null;if(status==='rejected')note=prompt(uiText('Red nedeni (isteğe bağlı):'))||null;
     if(status==='completed'){
-      note=prompt('Bu işlem verileri silmez. Auth, dosyalar, profil ve saklama yükümlülükleri için işlemler tamamlandıysa kullanıcıyla paylaşılabilir kayıt numarasını yaz. Kişisel bilgi girme.')?.trim();
+      note=prompt(uiText('Bu işlem verileri silmez. Auth, dosyalar, profil ve saklama yükümlülükleri için işlemler tamamlandıysa kullanıcıyla paylaşılabilir kayıt numarasını yaz. Kişisel bilgi girme.'))?.trim();
       if(!note)return;
       if(!/^[A-Za-z0-9_-]{3,80}$/.test(note)){toast(uiText('Kayıt numarasında 3–80 harf (A-Z), rakam, alt çizgi veya kısa çizgi kullan.'));return}
     }
@@ -2094,7 +2102,7 @@ const A={
   async reviewVerification(v){
     const [id,status]=String(v).split('|');if(!id||!['approved','rejected'].includes(status))return;
     let note=null;
-    if(status==='rejected'){note=prompt('Red nedeni (isteğe bağlı):')||null}
+    if(status==='rejected'){note=prompt(uiText('Red nedeni (isteğe bağlı):'))||null}
     const r=await sb.rpc('admin_review_verification',{p_verification_id:id,p_status:status,p_note:note});
     if(r.error)throw r.error;
     await loadAdmin();await refresh();toast(status==='approved'?'Belge onaylandı.':'Belge reddedildi.');
