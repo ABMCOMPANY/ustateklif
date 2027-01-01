@@ -1911,6 +1911,7 @@ const A={
       if(!note)return;
     }
     const r=await sb.rpc('admin_set_deletion_request_status',{p_request_id:id,p_status:status,p_note:note});
+    if(r.error?.code==='23514'){toast('Oturum, dosya, profil, kimlik ve saklama kayıtları doğrulanmadan kapatılamaz.');return}
     if(r.error)throw r.error;
     await loadAdmin();toast('Hesap silme talebi güncellendi.');
   },

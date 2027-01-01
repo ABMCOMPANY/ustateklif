@@ -15,6 +15,14 @@ begin
     perform public.admin_set_deletion_request_status(deletion_id,'completed',null);
     raise exception 'Missing reference accepted';
   exception when check_violation then null; end;
+  begin
+    perform public.admin_set_deletion_request_status(deletion_id,'completed','SYNTHETIC-01');
+    raise exception 'Unverified closure';
+  exception when check_violation then null; end;
+  reset role;
+  insert into expert_security.deletion_receipts(request_id,system_name,reference)
+  select deletion_id,n,'synthetic-ref' from unnest(array['sessions','objects','profile','auth','retention']) n;
+  set local role authenticated;
   perform public.admin_set_deletion_request_status(deletion_id,'completed','SYNTHETIC-01');
   perform public.admin_update_support_request(support_id,'resolved','Synthetic answer');
   reset role;
