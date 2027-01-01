@@ -1,5 +1,5 @@
 // Yalnız statik uygulama kabuğu önbelleğe alınır; kullanıcı/API cevapları alınmaz.
-const CACHE = 'tamisim-static-v127';
+const CACHE = 'tamisim-static-v128';
 const ROOT_URL = self.registration.scope;
 const HTML_URL = new URL('./index.html', ROOT_URL).href;
 const SHELL = [
@@ -43,6 +43,8 @@ self.addEventListener('activate', (e) => {
   );
 });
 
+// Only static shell resources are eligible. Never mask authentication or authorization errors.
+const transient=status=>[500,502,503,504].includes(status);
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || req.headers.has('authorization')) return;
@@ -55,6 +57,10 @@ self.addEventListener('fetch', (e) => {
       } catch (_) {
         const cache = await caches.open(CACHE);
         return (await cache.match(HTML_URL)) || Response.error();
+      }
+      if (transient(res.status)) {
+        const cache=await caches.open(CACHE);
+        return (await cache.match(HTML_URL)) || res;
       }
       if (isPublicHtml(res)) {
         await caches.open(CACHE).then(cache => cache.put(HTML_URL, res.clone())).catch(() => {});
@@ -82,7 +88,10 @@ self.addEventListener('fetch', (e) => {
   if (!SHELL_URLS.has(req.url)) return;
   e.respondWith((async () => {
     try {
-      return await fetch(req, { cache: 'no-store' });
+      const response=await fetch(req, { cache: 'no-store' });
+      if (!transient(response.status)) return response;
+      const cache=await caches.open(CACHE);
+      return (await cache.match(req.url)) || response;
     } catch (_) {
       const cache = await caches.open(CACHE);
       return (await cache.match(req.url)) || Response.error();

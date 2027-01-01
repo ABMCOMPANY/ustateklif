@@ -1,4 +1,4 @@
-import {chromium} from 'playwright-core'
+import {chromium,firefox} from 'playwright-core'
 import {createServer} from 'node:http'
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
@@ -9,14 +9,17 @@ assert.equal('sha384-'+createHash('sha384').update(readFileSync('vendor/supabase
 for(const file of ['index.html','sw.js'])assert.ok(readFileSync(file,'utf8').includes(sdk.integrity))
 const allowed=new Set(['index.html','app.js','vendor/supabase.js','config.js','locale.js','turkiye-locations.js','sw.js',
  'manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png','hero-person.png','hero-person.webp'])
+let unavailable=false,down=false
 const server=createServer((req,res)=>{
+ if(down)return req.socket.destroy()
  const file=req.url.slice('/demo/'.length)||'index.html'
+ if(unavailable&&(file==='app.js'||file==='index.html'))return res.writeHead(503).end()
  if(!req.url.startsWith('/demo/')||!allowed.has(file))return res.writeHead(404).end()
  res.setHeader('Content-Type',file.endsWith('.js')?'application/javascript':file.endsWith('.webp')?'image/webp':file.endsWith('.png')?'image/png':
    file.endsWith('.html')?'text/html;charset=utf-8':'application/manifest+json')
  res.end(file==='config.js'?"window.USTATEKLIF_CONFIG={SUPABASE_URL:'https://offline.invalid',SUPABASE_KEY:'synthetic'}":readFileSync(file))
 })
-const browser=await chromium.launch({channel:'msedge',headless:true})
+const browser=process.env.NEX_BROWSER==='firefox'?await firefox.launch({headless:true}):await chromium.launch({channel:process.env.NEX_BROWSER==='chrome'?'chrome':'msedge',headless:true})
 try{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
  const base='http://127.0.0.1:'+server.address().port+'/demo/'
@@ -35,11 +38,18 @@ try{
  const urls=await page.evaluate(async()=> (await (await caches.open((await caches.keys())[0])).keys()).map(r=>r.url))
  assert.ok(urls.includes(base+'vendor/supabase.js'))
  assert.ok(urls.every(url=>url.startsWith(base)&&allowed.has(url.slice(base.length))))
- await context.setOffline(true)
+ unavailable=true
+ await page.reload({waitUntil:'domcontentloaded'})
+ await page.locator('.guest-home').waitFor({timeout:5000})
+ unavailable=false
+ const firefoxMode=process.env.NEX_BROWSER==='firefox'
+ if(firefoxMode)down=true
+ else await context.setOffline(true)
  await page.reload({waitUntil:'domcontentloaded'})
  await page.locator('[data-a="requireAuth"]:visible').first().waitFor({timeout:5000})
  assert.ok(await page.evaluate(()=>typeof window.supabase?.createClient==='function'))
- assert.ok(await page.locator('#offline-banner').isVisible())
+ if(!firefoxMode)assert.ok(await page.locator('#offline-banner').isVisible())
+ down=false
  await context.setOffline(false)
  await page.locator('#offline-banner').waitFor({state:'hidden',timeout:3000})
  assert.deepEqual(errors,[])

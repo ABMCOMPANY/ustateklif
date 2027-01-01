@@ -50,7 +50,7 @@ jobs:
           node-version: 24
       - run: npm ci --ignore-scripts
       - run: node node_modules/playwright-core/cli.js install --with-deps firefox
-      - run: node qa/browser.mjs
+      - run: node qa/browser.mjs && node qa/offline.mjs
         env:
           NEX_BROWSER: firefox
   local:
@@ -70,6 +70,13 @@ jobs:
       - name: Require PostgreSQL and Firefox
         if: needs.postgres.result != 'success' || needs.firefox.result != 'success'
         run: exit 1
+      - name: Chrome
+        env:
+          NEX_BROWSER: chrome
+        run: |
+          node qa/browser.mjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node qa/offline.mjs
       - name: SQL and browser checks
         shell: pwsh
         run: |
