@@ -2,6 +2,7 @@ const interfaceLanguage=(()=>{
   let lang='tr';
   try{if(localStorage.getItem('tamisim.language')==='ar')lang='ar'}catch{}
   const labels={
+  "Taleplerim":"طلباتي للدعم", "Henüz destek talebin yok.":"ليس لديك طلبات دعم بعد.", "Önceki talepleri göster":"عرض الطلبات السابقة",
   "Hoş geldin,": "أهلاً بك،",
   "uzmanın burada.": "مختصّك هنا.",
   "İhtiyacını paylaş, gelen teklifleri karşılaştır.": "شارك احتياجك وقارن العروض التي تصلك.",

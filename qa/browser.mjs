@@ -205,7 +205,7 @@ try{
    for(const logout of [true,false]){
      let resolve
      const pending=new Promise(r=>resolve=r)
-     sb.from=()=>({select:()=>({eq:()=>({order:()=>({limit:()=>pending})})})})
+     sb.from=()=>({select:()=>({eq:()=>({order:()=>({order:()=>({limit:()=>pending})})})})})
      S.supportDraft.message='synthetic previous user'
      S.expertDraft={title:'previous user'}
      const stale=A.supportRefresh()

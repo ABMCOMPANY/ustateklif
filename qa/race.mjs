@@ -68,10 +68,10 @@ try{
  if(process.env.GITHUB_ACTIONS==='true'){
   const container=process.env.NEX_PG_CONTAINER
   assert.match(container,/^[a-f0-9]{12,64}$/)
-  const dump=execFileSync('docker',['exec',container,'pg_dump','-U','postgres','-Fc',dbName],{maxBuffer:64*1024*1024})
+  const dump=execFileSync('docker',['exec',container,'pg_dump','-U','postgres','-Fc',dbName],{timeout:45000,maxBuffer:64*1024*1024})
   await control.unsafe('create database '+recovery)
   restoreCreated=true
-  execFileSync('docker',['exec','-i',container,'pg_restore','-U','postgres','--exit-on-error','-d',recovery],{input:dump})
+  execFileSync('docker',['exec','-i',container,'pg_restore','-U','postgres','--exit-on-error','-d',recovery],{timeout:45000,input:dump})
   restored=connect(recovery)
   for(const relation of ['public.payment_transactions','finance_internal.journal','public.job_agreement_snapshots','public.listing_appointments','pg_policies']){
    const query='select to_jsonb(t)::text payload from '+relation+' t order by 1'
@@ -84,6 +84,8 @@ try{
  }
 } catch(e){console.error(e.message,e.where);process.exitCode=1}
 finally{
+ if(restored)await restored.end({timeout:2})
+ if(restoreCreated)await control.unsafe('drop database '+recovery)
  if(db){await db.end({timeout:2});await control.unsafe('drop database '+dbName)}
  await control.end()
 }
