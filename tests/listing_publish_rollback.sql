@@ -36,6 +36,10 @@ begin
   end;
 
   photo := customer||'/'||job.id||'/test.jpg';
+  insert into storage.objects(bucket_id,name,owner_id) values('listing-photos',photo,customer::text);
+  reset role;
+  perform public.record_photo_check(customer,photo,(select id from storage.objects where name=photo));
+  set local role authenticated;
   for i in 1..2 loop
     insert into public.listing_photos(listing_id,owner,path,sort_order)
       values(job.id,customer,photo,0) on conflict(path) do nothing;

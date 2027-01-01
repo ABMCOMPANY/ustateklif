@@ -40,8 +40,16 @@ BEGIN
     VALUES(customer,'klima',ARRAY['Test'],'Private area','Mersin','Mezitli','Private area','Private note',company)
     RETURNING id INTO job;
   photo:=customer||'/'||job||'/test.jpg';
-  INSERT INTO public.listing_photos(listing_id,owner,path) VALUES(job,customer,photo);
   INSERT INTO storage.objects(bucket_id,name,owner_id) VALUES('listing-photos',photo,customer::text);
+  begin
+   INSERT INTO public.listing_photos(listing_id,owner,path) VALUES(job,customer,photo);
+   raise exception 'Unverified object published';
+  exception when insufficient_privilege then null; end;
+  reset role;
+  perform public.record_photo_check(customer,photo,(select id from storage.objects where name=photo));
+  set local role authenticated;
+  INSERT INTO public.listing_photos(listing_id,owner,path) VALUES(job,customer,photo);
+  if expert_security.photo_action(photo,'unlink') then raise exception 'Removed linked object'; end if;
   INSERT INTO public.account_deletion_requests(user_id,reason) VALUES(customer,'Synthetic') RETURNING id INTO request_id;
   IF NOT EXISTS(SELECT FROM public.profile_cards(ARRAY[expert]) WHERE id=expert AND title IS NOT NULL
     AND phone_verified IS NULL AND account_status IS NULL AND created_at IS NULL)

@@ -16,10 +16,14 @@ begin
     insert into storage.objects(bucket_id,name,owner_id) values('listing-photos',prefix||'extra.png',customer::text);
     raise exception 'Sixth file accepted';
   exception when insufficient_privilege then null; end;
+  reset role;
+  perform public.record_photo_check(customer,name,id) from storage.objects where name like prefix||'%';
+  set local role authenticated;
   insert into public.listing_photos(listing_id,owner,path,sort_order)
     select job,customer,prefix||i||'.png',i from generate_series(0,4) i;
   insert into public.listing_photos(listing_id,owner,path,sort_order)
     values(job,customer,prefix||'0.png',0) on conflict(path) do nothing;
+  reset role;
   begin
     insert into public.listing_photos(listing_id,owner,path,sort_order)
       values(job,customer,prefix||'extra.png',0);

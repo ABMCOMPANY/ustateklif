@@ -732,6 +732,7 @@ async function boot(){
   try{
     await refresh();
     if(!current())return;
+    cleanupPhotos(current).catch(()=>{});
     const [ar,pc]=await Promise.all([sb.rpc('is_admin'),sb.rpc('my_partner_context')]);
     if(!current())return;
     S.isAdmin=!ar.error&&ar.data===true;
@@ -1254,12 +1255,32 @@ async function uploadExtension(file,allowPdf=false){
     return ext;
   }catch{return null}
 }
+async function preparePhoto(file){
+  const image=await createImageBitmap(file);
+  try{
+    const scale=Math.min(1,1280/Math.max(image.width,image.height));
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.max(1,Math.round(image.width*scale));
+    canvas.height=Math.max(1,Math.round(image.height*scale));
+    const ctx=canvas.getContext('2d');
+    ctx.fillStyle='#fff';
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.drawImage(image,0,0,canvas.width,canvas.height);
+    return await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('JPEG')),'image/jpeg',0.88));
+  }finally{image.close()}
+}
+async function cleanupPhotos(current){
+  const {data,error}=await sb.rpc('stale_listing_uploads');
+  if(error||!current())return;
+  const paths=(data||[]).map(x=>x.path).filter(p=>p?.startsWith(uid()+'/'));
+  if(paths.length)await sb.storage.from('listing-photos').remove(paths);
+}
 async function uploadListingPhoto(owner,id,photo,i,current){
-  const f=photo.file,bytes=await crypto.subtle.digest('SHA-256',await f.arrayBuffer());
+  const f=await preparePhoto(photo.file),bytes=await crypto.subtle.digest('SHA-256',await f.arrayBuffer());
   const digest=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
   const ext=f.type==='image/jpeg'?'jpg':f.type.split('/')[1];
   // Reselecting files in a different order after reload must reuse the same paths.
-  const path=`${owner}/${id}/${digest}.${ext}`;
+  const path=`${owner}/${id}/beta-${digest}.${ext}`;
   if(!current())return;
   const up=await sb.storage.from('listing-photos').upload(path,f,{contentType:f.type,upsert:false});
   if(!current())return;
@@ -1270,6 +1291,9 @@ async function uploadListingPhoto(owner,id,photo,i,current){
     if(check.error||!check.data?.signedUrl)throw up.error;
     if(!current())return;
   }
+  const checked=await sb.functions.invoke('check-listing-photo',{body:{path}});
+  if(!current())return;
+  if(checked.error||checked.data?.verified!==true)throw Error('Fotoğraf doğrulanamadı.');
   // Never delete an object after an ambiguous metadata response.
   const pr=await sb.from('listing_photos').upsert({listing_id:id,owner,path,sort_order:i},{onConflict:'path',ignoreDuplicates:true});
   if(pr.error)throw pr.error;
