@@ -1,6 +1,12 @@
 -- Restore the legacy v13 helper before the performance migration creates its RLS policies.
 -- This new prerequisite leaves previously applied migration files intact.
-create or replace function public.can_message_listing(p_listing_id bigint)
+-- A database with a later policy must never be downgraded by a late backfill.
+do $bootstrap$
+begin
+  if to_regprocedure('public.can_message_listing(bigint)') is not null then
+    return;
+  end if;
+create function public.can_message_listing(p_listing_id bigint)
 returns boolean
 language sql
 security definer
@@ -23,3 +29,4 @@ $$;
 
 revoke all on function public.can_message_listing(bigint) from public;
 grant execute on function public.can_message_listing(bigint) to authenticated;
+end $bootstrap$;

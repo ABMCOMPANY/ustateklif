@@ -21,6 +21,11 @@ try{
  const file=path=>readFileSync(path,'utf8')
  await run(file('qa/bootstrap.sql').replace(/^create role (\w+).*;$/gm,(s,role)=>"do $$begin if not exists(select from pg_roles where rolname='"+role+"') then "+s+" end if;end$$;"))
  for(const name of readdirSync('supabase/migrations').filter(x=>x.endsWith('.sql')).sort())await run(file('supabase/migrations/'+name))
+ const definition=async()=> (await boot.unsafe("select pg_get_functiondef('public.can_message_listing(bigint)'::regprocedure) as body"))[0].body
+ const current=await definition()
+ assert.match(current,/expert_security[.]can_read_quote/)
+ await run(file('supabase/migrations/20260926234731_restore_message_policy_helper.sql'))
+ assert.equal(await definition(),current)
  await run(file('qa/users.sql'))
  for(const name of readdirSync('tests').filter(x=>x.endsWith('.sql')))await run(file('tests/'+name))
  await run(checks)
