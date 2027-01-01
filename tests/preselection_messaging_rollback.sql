@@ -41,6 +41,14 @@ begin
     raise exception 'TEST duplicate message';
   end if;
 
+  set local role authenticated;
+  if not exists(select from public.offer_thread_counts where quote_id=qid and total=1 and own_count=1 and started)
+    then raise exception 'Customer summary missing'; end if;
+  perform set_config('request.jwt.claim.sub',outsider::text,true);
+  if exists(select from public.offer_thread_counts where quote_id=qid)
+    then raise exception 'Thread summary visible to outsider'; end if;
+  perform set_config('request.jwt.claim.sub',c::text,true);
+  reset role;
   foreach bad in array array[
     'Beni 0555 555 55 55 ara',
     'Numaram +90 555 555 55 55',

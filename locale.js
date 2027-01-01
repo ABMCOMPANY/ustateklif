@@ -2,6 +2,16 @@ const interfaceLanguage=(()=>{
   let lang='tr';
   try{if(localStorage.getItem('tamisim.language')==='ar')lang='ar'}catch{}
   const labels={
+  "Teklif soru-cevap": "أسئلة وأجوبة العرض",
+  "Seçim öncesi mesaj geçmişi": "سجل الرسائل قبل الاختيار",
+  "Konuşmayı aç": "فتح المحادثة",
+  "Soru sor": "طرح سؤال",
+  "Henüz mesaj yok. Müşteri teklif hakkında soru sorabilir.": "لا توجد رسائل بعد. يمكن للعميل طرح سؤال عن العرض.",
+  "Kısa mesajını yaz…": "اكتب رسالة قصيرة…",
+  "Kalan mesaj hakkın": "رسائلك المتبقية",
+  "Bu konuşmadaki 10 mesaj hakkını kullandın.": "استخدمت رسائلك العشر في هذه المحادثة.",
+  "Teklif aşaması sona erdi. Bu konuşma salt okunur.": "انتهت مرحلة العرض. المحادثة للقراءة فقط.",
+  "Müşterinin konuşmayı başlatması bekleniyor.": "بانتظار أن يبدأ العميل المحادثة.",
   "Güvenlik": "الأمان",
   "Destek": "الدعم",
   "Yanıt süresi aşıldı": "انتهت مهلة الرد",

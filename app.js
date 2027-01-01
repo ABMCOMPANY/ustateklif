@@ -221,7 +221,7 @@ const signedPhotos=new Map();
 function resetAccountState(){
   signedPhotos.clear();
   sessionEpoch++;
-  jobChat=null;
+  jobChat=null;offerChat=null;
   clearTimeout(kickT);
   appointmentFeedback=null;
   Object.assign(S,{
@@ -645,25 +645,40 @@ function refresh(){
   })();
   return flight.promise;
 }
-// Fetch a stable page at a time. Never use an offset on a live conversation.
-async function messageHistory(table,column,ids,current){
-  const result=[];
+// Counts follow the same RLS policies as message bodies. Each side can send ten.
+async function offerCounts(ids,current){
+  const rows=[];
   for(let i=0;i<ids.length;i+=40){
-    let before=null;
-    while(current()){
-      let query=sb.from(table).select('*').in(column,ids.slice(i,i+40)).order('id',{ascending:false}).limit(200);
-      if(before!==null)query=query.lt('id',before);
-      const {data,error}=await query;
-      if(error)throw error;
-      if(!current())return [];
-      result.push(...data);
-      if(data.length<200)break;
-      const next=data.at(-1).id;
-      if(!Number.isSafeInteger(next)||(before!==null&&next>=before))throw Error('Mesaj sayfası yenilenemedi.');
-      before=next;
-    }
+    const {data,error}=await sb.from('offer_thread_counts').select('*').in('quote_id',ids.slice(i,i+40));
+    if(!current())return [];
+    if(error)throw error;
+    rows.push(...data);
   }
-  return result.reverse();
+  return rows;
+}
+let offerChat=null;
+async function mountOffer(){
+  const log=$('[data-offer-log]');
+  if(!log||!uid()){offerChat=null;return}
+  const id=Number(log.dataset.offerLog);
+  const info=D.preMsgs[id];
+  if(!info){offerChat=null;return}
+  const key=[id,info.latest,info.total].join(':');
+  const current=sessionGuard();
+  if(offerChat?.key!==key){
+    offerChat={key,request:sb.from('preselection_messages').select('id,sender_id,body,created_at')
+      .eq('quote_id',id).order('id',{ascending:false}).limit(20).then(({data,error})=>error?null:data.reverse(),()=>null)};
+  }
+  const chat=offerChat;
+  const rows=await chat.request;
+  if(!current()||offerChat!==chat||!log.isConnected)return;
+  if(!rows){
+    offerChat=null;
+    log.innerHTML='<button type="button" class="btn ghost sm" data-a="openPreThread" data-v="'+id+'">'+uiText('Mesajlar alınamadı.')+' '+uiText('Tekrar dene')+'</button>';
+    return;
+  }
+  log.innerHTML=conversationRows(rows,'sender_id',log.dataset.role,uiText('Henüz mesaj yok. Müşteri teklif hakkında soru sorabilir.'));
+  log.scrollTop=log.scrollHeight;
 }
 async function refreshSessionData(me,current){
   const chk=r=>{if(r.error)throw r.error;return r.data||[]};
@@ -700,7 +715,7 @@ async function refreshSessionData(me,current){
   const [pr,st,pm,ph,pc,pt,ap,wf,sn,rv,vr,pa,cashReview]=await Promise.all([
     profileCards(ids).then(chk),
     sb.from('pro_stats').select('*').in('pro_id',ids).then(chk),
-    messageHistory('preselection_messages','quote_id',quoteIds,current),
+    offerCounts(quoteIds,current),
     listingIds.length?sb.from('listing_photos').select('id,listing_id,path,sort_order').in('listing_id',listingIds).order('sort_order').then(chk):[],
     listingIds.length?sb.from('listing_payment_choices').select('listing_id,quote_id,method,deposit_percent,promotion_id,discount_amount,customer_cash_confirmed_at,pro_cash_confirmed_at,cash_confirmed_at,created_at').in('listing_id',listingIds).then(chk):[],
     listingIds.length?sb.from('payment_transactions').select('id,listing_id,method,currency,gross_amount,discount_amount,payable_amount,deposit_percent,provider_amount,cash_amount,commission_percent,platform_commission_amount,partner_promo_contribution,provider,provider_status,status,paid_at,refunded_at,updated_at').in('listing_id',listingIds).then(chk):[],
@@ -721,7 +736,7 @@ async function refreshSessionData(me,current){
   if(!current())return false;
   const profiles={};pr.forEach(p=>{profiles[p.id]=p});
   const stats={};st.forEach(s=>{stats[s.pro_id]=s});
-  const preMsgs={};pm.forEach(m=>{(preMsgs[m.quote_id]=preMsgs[m.quote_id]||[]).push(m)});
+  const preMsgs={};pm.forEach(m=>{preMsgs[m.quote_id]=m});
   const paymentChoices={};pc.forEach(x=>{paymentChoices[x.listing_id]=x});
   const flags=new Map(cashReview.map(row=>[String(row.listing_id),row.needs_review]));
   const paymentRecords={};pt.forEach(x=>{paymentRecords[x.listing_id]={...x,needs_review:flags.get(String(x.listing_id))}});
@@ -904,25 +919,25 @@ function preselectionError(e){
   return 'Mesaj gönderilemedi. Tekrar dene.';
 }
 function preselectionThread(q,l){
-  const ms=D.preMsgs[q.id]||[],isCustomer=l.owner===uid(),isPro=q.pro===uid(),active=l.status==='open'&&!l.chosen_quote,opened=S.preThread===q.id;
+  const info=D.preMsgs[q.id]||{},total=info.total||0,isCustomer=l.owner===uid(),isPro=q.pro===uid(),active=l.status==='open'&&!l.chosen_quote,opened=S.preThread===q.id;
   const title=active?'Teklif soru-cevap':'Seçim öncesi mesaj geçmişi';
   if(!opened){
-    if(!ms.length&&!(isCustomer&&active))return '';
-    const label=ms.length?(active?'Konuşmayı aç':title):'Soru sor';
-    return `<button class="btn ghost block" data-a="openPreThread" data-v="${q.id}">${label}${ms.length?` · ${ms.length}`:''}</button>`;
+    if(!total&&!(isCustomer&&active))return '';
+    const label=total?(active?'Konuşmayı aç':title):'Soru sor';
+    return `<button class="btn ghost block" data-a="openPreThread" data-v="${q.id}">${uiText(label)}${total?` · ${total.toLocaleString(interfaceLanguage.locale())}`:''}</button>`;
   }
-  const started=ms.some(m=>m.sender_id===l.owner),canSend=active&&(isCustomer||(isPro&&started)),ownCount=ms.filter(m=>m.sender_id===uid()).length,remaining=Math.max(0,10-ownCount);
+  const started=info.started,canSend=active&&(isCustomer||(isPro&&started)),ownCount=info.own_count||0,remaining=Math.max(0,10-ownCount);
   const role=isCustomer?'Uzman':'Müşteri',other=D.profiles[isCustomer?q.pro:l.owner];
   const closedReason=!active?'Teklif aşaması sona erdi. Bu konuşma salt okunur.':!remaining?'Bu konuşmadaki 10 mesaj hakkını kullandın.':'Müşterinin konuşmayı başlatması bekleniyor.';
   const back='<button type="button" class="conversation-back prechat-close" data-a="closePreThread" data-local-aria-label="" aria-label="Teklife dön">←</button>';
-  return `<section class="prechat conversation" aria-label="${title}">
-    ${conversationHeader(title,other?.name,role,other?.identity_verified,back)}
-    <div class="conversation-log" role="log" data-local-aria-label="" aria-label="Teklif mesajları" tabindex="0">${conversationRows(ms,'sender_id',role,'Henüz mesaj yok. Müşteri teklif hakkında soru sorabilir.')}</div>
+  return `<section class="prechat conversation" aria-label="${uiText(title)}">
+    ${conversationHeader(uiText(title),other?.name,uiText(role),other?.identity_verified,back)}
+    <div class="conversation-log" data-offer-log="${q.id}" data-role="${role}" role="log" data-local-aria-label="" aria-label="Teklif mesajları" tabindex="0">${uiText(total?'Mesajlar yükleniyor…':'Henüz mesaj yok. Müşteri teklif hakkında soru sorabilir.')}</div>
     <div class="conversation-body">
       ${conversationFeedback('offer:'+q.id)}
       ${canSend&&remaining?`<div class="conversation-composer">
-        <input class="in" id="pre-message-${q.id}" maxlength="500" autocomplete="off" data-local-aria-label="" aria-label="Teklif mesajı" aria-describedby="offer-chat-limit-${q.id}" placeholder="Kısa mesajını yaz…" value="${esc(S.preDrafts[q.id]||'')}"><button type="button" data-a="sendPreMessage" data-v="${q.id}" data-label>Gönder</button>
-      </div><p class="conversation-limit" id="offer-chat-limit-${q.id}">Kalan mesaj hakkın: ${remaining}/10</p>`:`<p class="conversation-notice">${closedReason}</p>`}
+        <input class="in" id="pre-message-${q.id}" maxlength="500" autocomplete="off" data-local-aria-label="" aria-label="Teklif mesajı" aria-describedby="offer-chat-limit-${q.id}" data-local-placeholder="" placeholder="Kısa mesajını yaz…" value="${esc(S.preDrafts[q.id]||'')}"><button type="button" data-a="sendPreMessage" data-v="${q.id}" data-label>Gönder</button>
+      </div><p class="conversation-limit" id="offer-chat-limit-${q.id}">${uiText("Kalan mesaj hakkın")} <bdi>${remaining.toLocaleString(interfaceLanguage.locale())}/${(10).toLocaleString(interfaceLanguage.locale())}</bdi></p>`:`<p class="conversation-notice">${uiText(closedReason)}</p>`}
       ${active?'<p class="conversation-help">Telefon, e-posta, sosyal medya hesabı veya harici bağlantı paylaşma.</p>':''}
     </div>
   </section>`;
@@ -1889,6 +1904,7 @@ function render(){
   }
   interfaceLanguage.apply();
   mountChat();
+  void mountOffer();
   if(id){const n=document.getElementById(id);if(n){if(val!==undefined&&id!=='phone-code'&&n.tagName!=='BUTTON'&&!id.startsWith('pre-message-'))n.value=val;n.focus({preventScroll:true});try{if(ss!=null)n.setSelectionRange(ss,ss)}catch(e){}}}
   document.querySelectorAll('.conversation-log').forEach(log=>{log.scrollTop=oldScroll!=null&&log.id==='msgs'&&log.dataset.job===previousLog?.dataset.job?oldScroll:log.scrollHeight});
   upd();
