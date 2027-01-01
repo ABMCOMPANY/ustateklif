@@ -9,14 +9,16 @@ assert.equal('sha384-'+createHash('sha384').update(readFileSync('vendor/supabase
 for(const file of ['index.html','sw.js'])assert.ok(readFileSync(file,'utf8').includes(sdk.integrity))
 const allowed=new Set(['index.html','app.js','vendor/supabase.js','config.js','locale.js','turkiye-locations.js','sw.js',
  'manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png','hero-person.png','hero-person-480.webp','hero-person-840.webp','hero-person.webp'])
-let unavailable=false,down=false
+let unavailable=false,down=false,upgrade=false,denied=0
 const server=createServer((req,res)=>{
  if(down)return req.socket.destroy()
  const file=req.url.slice('/demo/'.length)||'index.html'
+ if(denied&&file==='app.js')return res.writeHead(denied).end()
  if(unavailable&&(file==='app.js'||file==='index.html'))return res.writeHead(503).end()
  if(!req.url.startsWith('/demo/')||!allowed.has(file))return res.writeHead(404).end()
  res.setHeader('Content-Type',file.endsWith('.js')?'application/javascript':file.endsWith('.webp')?'image/webp':file.endsWith('.png')?'image/png':
    file.endsWith('.html')?'text/html;charset=utf-8':'application/manifest+json')
+ if(upgrade&&file==='sw.js')return res.end(readFileSync(file,'utf8').replace(/tamisim-static-v\d+/,'tamisim-static-v99999'))
  res.end(file==='config.js'?"window.USTATEKLIF_CONFIG={SUPABASE_URL:'https://offline.invalid',SUPABASE_KEY:'synthetic'}":readFileSync(file))
 })
 const browser=process.env.NEX_BROWSER==='firefox'?await firefox.launch({headless:true}):await chromium.launch({channel:process.env.NEX_BROWSER==='chrome'?'chrome':'msedge',headless:true})
@@ -38,6 +40,26 @@ try{
  const urls=await page.evaluate(async()=> (await (await caches.open((await caches.keys())[0])).keys()).map(r=>r.url))
  assert.ok(urls.includes(base+'vendor/supabase.js'))
  assert.ok(urls.every(url=>url.startsWith(base)&&allowed.has(url.slice(base.length))))
+ for(denied of [401,403])assert.equal(await page.evaluate(async()=> (await fetch('./app.js')).status),denied)
+ denied=0
+ await page.reload({waitUntil:'load'})
+ const draft=page.locator('#guest-search')
+ await draft.evaluate(el=>el.focus())
+ await draft.fill('sample',{timeout:4000})
+ upgrade=true
+ await page.evaluate(async()=> (await navigator.serviceWorker.ready).update())
+ await page.locator('#update-ready').waitFor({timeout:10000})
+ assert.equal(await draft.inputValue(),'sample')
+ await page.evaluate(()=>new Promise((resolve,reject)=>{
+   const worker=navigator.serviceWorker.controller
+   const check=()=>{if(worker.state==='activated')resolve()}
+   worker.addEventListener('statechange',check)
+   check()
+   setTimeout(()=>reject(Error('Activation timeout')),5000)
+ }))
+ assert.deepEqual(await page.evaluate(()=>caches.keys()),['tamisim-static-v99999'])
+ await Promise.all([page.waitForEvent('load',{timeout:10000}),page.locator('#load-update').click()])
+ await page.locator('#update-ready').waitFor({state:'hidden',timeout:3000})
  unavailable=true
  await page.reload({waitUntil:'domcontentloaded'})
  await page.locator('.guest-home').waitFor({timeout:5000})
