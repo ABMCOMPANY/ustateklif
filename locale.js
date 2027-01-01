@@ -2,6 +2,7 @@ const interfaceLanguage=(()=>{
   let lang='tr';
   try{if(localStorage.getItem('tamisim.language')==='ar')lang='ar'}catch{}
   const labels={
+  "İşlem sınırına ulaşıldı. Bir dakika sonra tekrar dene.":"بلغت الحد المسموح. حاول مجدداً بعد دقيقة.",
   "Önceki mesajlar":"الرسائل السابقة", "Mesajlar alınamadı.":"تعذّر تحميل الرسائل.", "Mesajlar yükleniyor…":"جارٍ تحميل الرسائل…",
   "Henüz mesaj yok. İşin ayrıntılarını burada konuşabilirsin.":"لا توجد رسائل بعد. يمكنك مناقشة تفاصيل العمل هنا.", "İş mesajları":"رسائل العمل", "Sen":"أنت",
   "Taleplerim":"طلباتي للدعم", "Henüz destek talebin yok.":"ليس لديك طلبات دعم بعد.", "Önceki talepleri göster":"عرض الطلبات السابقة",

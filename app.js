@@ -584,6 +584,7 @@ function authMsg(e){
 }
 const authRedirectUrl=()=>location.origin+location.pathname;
 function errMsg(e){
+  if(e?.code==='PT429')return uiText('İşlem sınırına ulaşıldı. Bir dakika sonra tekrar dene.');
   const m=(e&&e.message||'').toLowerCase();
   if(e?.code==='23505')return 'Bu kayıt zaten var. Sayfayı yenileyip kontrol et.';
   if(m.includes('fetch')||m.includes('network'))return 'Bağlantı yok gibi görünüyor. İnternetini kontrol et.';
@@ -878,6 +879,7 @@ function chatBox(l,partner,canSend){
 }
 
 function preselectionError(e){
+  if(e?.code==='PT429')return errMsg(e);
   const m=String(e&&e.message||'').toLowerCase();
   if(m.includes('contact_forbidden'))return 'Uzman seçilmeden önce telefon, e-posta veya harici bağlantı paylaşamazsın.';
   if(m.includes('message_limit'))return 'Bu konuşmadaki 10 mesaj hakkını kullandın.';
