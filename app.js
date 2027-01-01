@@ -226,7 +226,7 @@ function resetAccountState(){
     phonePending:null,admin:null,partnerJobs:[],partnerDash:null,expertDraft:null,expertEditing:false,
     reviewDrafts:{},reviewRequestIds:{},preDrafts:{},preRequestIds:{},preThread:null,
     appointmentDrafts:{},workflowRequestIds:{},messageRetry:null,conversationFeedback:null,
-    payPick:{},promoApplied:{},menuOpen:false,sel:null,recovery:false,page:'main',
+    payPick:{},promoApplied:{},menuOpen:false,sel:null,recovery:false,recoveryUser:null,page:'main',
     auth:{name:'',email:'',pass:'',terms:false}
   });
   document.getElementById('app')?.replaceChildren();
@@ -1145,19 +1145,7 @@ function vAccount(){
       <div class="verify-status-list">${verRows}</div>
       ${phoneVerification(p)}
 
-      <details class="verify-details">
-        <summary><span><b>Belge gönder</b><small>Kimlik veya mesleki belgeni güvenli biçimde yükle</small></span><i>＋</i></summary>
-        <div class="verify-details-body">
-          <p class="privacy-note">Belgeler müşterilere gösterilmez; yalnızca doğrulama incelemesinde kullanılır.</p>
-          <div class="verify-grid modern">
-            <label><span>Belge türü</span><select class="in" id="ver-type"><option value="identity">Kimlik</option><option value="vocational">Ustalık / kalfalık / MYK</option><option value="diploma">Diploma</option><option value="certificate">Mesleki sertifika</option><option value="business">İşletme / vergi belgesi</option></select></label>
-            <label><span>Hizmet alanı</span><select class="in" id="ver-category"><option value="general">Genel / tüm hizmetler</option>${Object.entries(KAT).map(([k,v])=>`<option value="${k}">${esc(uiText(v.ad))}</option>`).join('')}</select></label>
-            <label><span>Belge adı</span><input class="in" id="ver-doc" maxlength="100" placeholder="Örn. Ustalık belgesi"></label>
-            <label class="file-drop"><input id="ver-file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"><span class="file-drop-icon">↑</span><b>Dosya seç</b><small>PDF, JPG, PNG veya WEBP · en fazla 8 MB</small></label>
-          </div>
-          <button class="btn block ghost" data-a="submitVerification">İncelemeye gönder</button>
-        </div>
-      </details>
+      <p class="privacy-note" data-label>Beta süresince yeni belge alımı kapalıdır.</p>
 
       <div class="verify-history compact"><div class="subsection-title"><h3>Başvurularım</h3><button class="link" data-a="syncVerify" data-label>Yenile</button></div>${(D.verifications||[]).length?(D.verifications||[]).map(v=>`<div class="verify-row"><div><b>${esc(VERIFY_TYPES[v.verification_type]||v.verification_type)}</b><small>${esc(verifyCategoryLabel(v.category))} · ${esc(v.document_type)}</small></div><span class="pill ${v.status==='approved'?'good':v.status==='pending'?'amber':''}">${esc(VERIFY_STATUS[v.status]||v.status)}</span></div>`).join(''):'<p class="empty-inline">Henüz belge göndermedin.</p>'}</div>
     </section>
@@ -1950,29 +1938,6 @@ const A={
     await A.syncVerify();
   },
   async syncVerify(){const r=await sb.rpc('sync_my_verification');if(r.error)throw r.error;await refresh();toast('Doğrulama durumu yenilendi.');},
-  async submitVerification(){
-    const type=(document.getElementById('ver-type')||{}).value||'identity';
-    const category=(document.getElementById('ver-category')||{}).value||'general';
-    const doc=(document.getElementById('ver-doc')||{}).value||'';
-    const fi=document.getElementById('ver-file'),file=fi&&fi.files&&fi.files[0];
-    if(!VERIFY_TYPES[type]){toast('Belge türünü seç.');return}
-    if(doc.trim().length<3){toast('Belge adını yaz.');return}
-    if(!file){toast('Belge dosyasını seç.');return}
-    if(file.size>8*1024*1024){toast('Belge en fazla 8 MB olabilir.');return}
-    const current=sessionGuard();
-    const ext=await uploadExtension(file,true);
-    if(!current())return;
-    if(!ext){toast('Geçerli bir PDF, JPG, PNG veya WEBP dosyası kullan.');return}
-    const owner=uid();
-    const path=owner+'/'+crypto.randomUUID()+'.'+ext;
-    const up=await sb.storage.from('verification-docs').upload(path,file,{contentType:file.type,upsert:false});
-    if(!current())return;
-    if(up.error)throw up.error;
-    const r=await sb.from('professional_verifications').insert({user_id:owner,category,verification_type:type,document_type:doc.trim().slice(0,100),storage_path:path});
-    if(!current())return;
-    if(r.error){await sb.storage.from('verification-docs').remove([path]);throw r.error}
-    await refresh();toast('Belgen incelemeye gönderildi.');
-  },
   async openVerificationDoc(v){
     const row=(S.admin&&S.admin.verifications||[]).find(x=>String(x.id)===String(v));if(!row)return;
     const current=sessionGuard();
@@ -2036,9 +2001,16 @@ const A={
   async setNewPass(){
     const pass=S.auth.pass;
     if(pass.length<8){S.authErr='Yeni şifre en az 8 karakter olmalı.';return}
+    if(!S.recovery||!S.recoveryUser)return;
+    const target=S.recoveryUser;
+    const verified=await sb.auth.getUser();
+    if(verified.error||verified.data?.user?.id!==target||S.recoveryUser!==target){toast('Şifre bağlantısını yeniden aç.');return}
     const r=await sb.auth.updateUser({password:pass});
+    if(S.recoveryUser!==target||uid()!==target||(r.data?.user?.id&&r.data.user.id!==target))return;
     if(r.error){S.authErr=authMsg(r.error);return}
-    S.recovery=false;S.auth.pass='';S.authErr='';S.authInfo='Şifren güncellendi.';
+    S.recovery=false;S.recoveryUser=null;S.auth.pass='';S.authErr='';
+    const result=await sb.auth.signOut({scope:'others'}).catch(()=>({error:true}));
+    toast(result.error?'Şifre güncellendi. Diğer oturumlar kapatılamadı. Tüm cihazlardan çıkış yap.':'Şifren güncellendi.');
   },
   async authGo(){
     const {name,email,pass}=S.auth;S.authErr='';S.authInfo='';
@@ -2581,7 +2553,9 @@ setInterval(()=>{if(!document.hidden&&navigator.onLine&&S.user&&!refreshFlight)k
 /* ---------- başlangıç ---------- */
 if(sb){
   function applyAuthEvent(ev,session){
-    if(ev==='PASSWORD_RECOVERY'){S.recovery=true;S.loading=false;S.authErr='';S.authInfo='';const current=sessionGuard();setTimeout(()=>{if(current())render()},0);return}
+    if(ev==='PASSWORD_RECOVERY'&&session?.user?.id){
+      if(uid()!==session.user.id)applyAuthEvent('SIGNED_IN',session);
+      S.recoveryUser=session.user.id;S.recovery=true;S.loading=false;S.authErr='';S.authInfo='';const current=sessionGuard();setTimeout(()=>{if(current())render()},0);return}
     const u=session&&session.user||null;
     if(u){
       if(!S.user||S.user.id!==u.id){

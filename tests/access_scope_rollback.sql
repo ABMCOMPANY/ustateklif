@@ -1,5 +1,8 @@
 -- Isolated role assertions. Synthetic rows only, including Auth and Storage metadata.
-BEGIN;
+begin;
+-- Existing review and ownership suite simulates the intake-enabled state only in rollback.
+drop policy beta_document_hold on storage.objects;
+drop policy beta_document_metadata_hold on public.professional_verifications;
 DO $test$
 DECLARE
   customer uuid:=gen_random_uuid(); stranger uuid:=gen_random_uuid();

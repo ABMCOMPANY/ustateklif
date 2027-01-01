@@ -2,6 +2,7 @@ const interfaceLanguage=(()=>{
   let lang='tr';
   try{if(localStorage.getItem('tamisim.language')==='ar')lang='ar'}catch{}
   const labels={
+  "Beta süresince yeni belge alımı kapalıdır.":"تم إيقاف استقبال المستندات الجديدة خلال المرحلة التجريبية.",
   "Tarih": "التاريخ",
   "Saat": "الوقت",
   "Türkiye saati": "بتوقيت تركيا",
