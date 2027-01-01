@@ -8,7 +8,7 @@ const sdk=JSON.parse(readFileSync('vendor/supabase.json'))
 assert.equal('sha384-'+createHash('sha384').update(readFileSync('vendor/supabase.js')).digest('base64'),sdk.integrity)
 for(const file of ['index.html','sw.js'])assert.ok(readFileSync(file,'utf8').includes(sdk.integrity))
 const allowed=new Set(['index.html','app.js','vendor/supabase.js','config.js','locale.js','turkiye-locations.js','sw.js',
- 'manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png','hero-person.png','hero-person.webp'])
+ 'manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png','hero-person.png','hero-person-480.webp','hero-person-840.webp','hero-person.webp'])
 let unavailable=false,down=false
 const server=createServer((req,res)=>{
  if(down)return req.socket.destroy()

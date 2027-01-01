@@ -1,5 +1,5 @@
 // Yalnız statik uygulama kabuğu önbelleğe alınır; kullanıcı/API cevapları alınmaz.
-const CACHE = 'tamisim-static-v130';
+const CACHE = 'tamisim-static-v131';
 const ROOT_URL = self.registration.scope;
 const HTML_URL = new URL('./index.html', ROOT_URL).href;
 const SHELL = [
@@ -7,6 +7,7 @@ const SHELL = [
   './manifest.webmanifest', './icon-192.png', './icon-512.png',
 ];
 const HERO_TYPES = new Map(['webp','png'].map(ext=>[new URL('./hero-person.'+ext,ROOT_URL).href,'image/'+ext]));
+for (const width of [480,840]) HERO_TYPES.set(new URL('./hero-person-'+width+'.webp',ROOT_URL).href,'image/webp');
 const SHELL_URLS = new Set(SHELL.map((path) => new URL(path, self.registration.scope).href));
 // İki giriş adresi tek bir anonim, statik HTML kopyasını paylaşır.
 function fetchHtml() {

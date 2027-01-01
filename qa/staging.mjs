@@ -9,7 +9,7 @@ const dir=process.argv[2]
 if(!dir)throw Error('Choose a new output directory')
 mkdirSync(dir)
 mkdirSync(join(dir,'vendor'))
-const files=['app.js','locale.js','turkiye-locations.js','sw.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png','hero-person.webp','hero-person.png','vendor/supabase.js','vendor/supabase.LICENSE']
+const files=['app.js','locale.js','turkiye-locations.js','sw.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png','hero-person-480.webp','hero-person-840.webp','hero-person.webp','hero-person.png','vendor/supabase.js','vendor/supabase.LICENSE']
 const sri='sha384-'+createHash('sha384').update(readFileSync('vendor/supabase.js')).digest('base64')
 if(sri!==JSON.parse(readFileSync('vendor/supabase.json')).integrity)throw Error('SDK integrity')
 for(const file of files)copyFileSync(file,join(dir,file))
