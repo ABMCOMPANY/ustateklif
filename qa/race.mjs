@@ -1,5 +1,6 @@
 // Dedicated local test cluster only. No application or Supabase configuration is read.
 import postgres from 'postgres'
+import {execFileSync} from 'node:child_process'
 import {randomUUID} from 'node:crypto'
 import {readFileSync,readdirSync} from 'node:fs'
 import assert from 'node:assert/strict'
@@ -9,7 +10,8 @@ assert(password,'NEX_LOCAL_TEST_PASSWORD is required')
 const dbName='nex_test_'+randomUUID().replaceAll('-','')
 const connect=database=>postgres({host:'127.0.0.1',port:55439,user:'postgres',database,password,ssl:false,max:12,onnotice:()=>{},connect_timeout:4})
 const control=connect('postgres')
-let db
+let db,restored,restoreCreated=false
+const recovery=dbName+'_restore'
 try{
  const [info]=await control`select current_setting('server_version') as version`
  console.log('PostgreSQL',info.version)
@@ -61,6 +63,24 @@ try{
  assert.deepEqual({...summary},{status:'paid',facts:3,paid:1})
  assert.equal((await db`select * from finance_internal.reconciliation_errors`).length,0)
  console.log('PASS concurrent cash and replay',summary)
+ }
+ // Rehearse logical backup against the ephemeral CI database, never an app URL.
+ if(process.env.GITHUB_ACTIONS==='true'){
+  const container=process.env.NEX_PG_CONTAINER
+  assert.match(container,/^[a-f0-9]{12,64}$/)
+  const dump=execFileSync('docker',['exec',container,'pg_dump','-U','postgres','-Fc',dbName],{maxBuffer:64*1024*1024})
+  await control.unsafe('create database '+recovery)
+  restoreCreated=true
+  execFileSync('docker',['exec','-i',container,'pg_restore','-U','postgres','--exit-on-error','-d',recovery],{input:dump})
+  restored=connect(recovery)
+  for(const relation of ['public.payment_transactions','finance_internal.journal','public.job_agreement_snapshots','public.listing_appointments','pg_policies']){
+   const query='select to_jsonb(t)::text payload from '+relation+' t order by 1'
+   const original=await db.unsafe(query)
+   assert(original.length)
+   assert.deepEqual([...(await restored.unsafe(query))],[...original])
+  }
+  assert.equal((await restored.unsafe('select * from finance_internal.reconciliation_errors')).length,0)
+  console.log('PASS PostgreSQL restore, policies and reconciliation')
  }
 } catch(e){console.error(e.message,e.where);process.exitCode=1}
 finally{

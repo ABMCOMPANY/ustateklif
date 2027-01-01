@@ -26,6 +26,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - name: Concurrent jobs and replay
         env:
+          NEX_PG_CONTAINER: ${{ job.services.db.id }}
           NEX_LOCAL_TEST_PASSWORD: local-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
           set -o pipefail
