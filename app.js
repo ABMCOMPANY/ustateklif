@@ -217,7 +217,9 @@ let D=emptyD();
 
 const uid=()=>S.user&&S.user.id;
 let sessionEpoch=0;
+const signedPhotos=new Map();
 function resetAccountState(){
+  signedPhotos.clear();
   sessionEpoch++;
   jobChat=null;
   clearTimeout(kickT);
@@ -594,16 +596,26 @@ function errMsg(e){
 
 /* ---------- veri ---------- */
 async function signListingPhotos(rows,current){
-  const paths=[...new Set(rows.map(row=>row.path).filter(Boolean))];
+  if(!current())return [];
+  const visible=new Map(rows.filter(row=>row.path).map(row=>[row.path,row.id]));
+  const now=Date.now();
   const urls=new Map();
+  for(const [path,item] of signedPhotos){
+    if(!visible.has(path)||visible.get(path)!==item.id||item.until<=now)signedPhotos.delete(path);
+    else urls.set(path,item.url);
+  }
+  const paths=[...visible.keys()].filter(path=>!urls.has(path));
   for(let offset=0;offset<paths.length;offset+=50){
     if(!current())return [];
     const batch=paths.slice(offset,offset+50);
-    const {data,error}=await sb.storage.from('listing-photos').createSignedUrls(batch,3600);
+    const {data,error}=await sb.storage.from('listing-photos').createSignedUrls(batch,600);
     if(!current())return [];
     if(error)continue;
     for(const item of data||[]){
-      if(!item.error&&item.signedUrl&&batch.includes(item.path))urls.set(item.path,item.signedUrl);
+      if(!item.error&&item.signedUrl&&batch.includes(item.path)){
+        urls.set(item.path,item.signedUrl);
+        signedPhotos.set(item.path,{id:visible.get(item.path),url:item.signedUrl,until:now+240000});
+      }
     }
   }
   return rows.filter(row=>urls.has(row.path)).map(row=>({...row,url:urls.get(row.path)}));
@@ -702,7 +714,7 @@ async function refreshSessionData(me,current){
   ]);
   if(!current())return false;
   const photos={};
-  if(ph.length){
+  {
     const signed=await signListingPhotos(ph,current);
     signed.forEach(x=>{(photos[x.listing_id]=photos[x.listing_id]||[]).push(x)});
   }

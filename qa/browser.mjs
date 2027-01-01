@@ -159,10 +159,12 @@ try{
      return {data:paths.reverse().map(path=>({path,signedUrl:'url/'+path,error:path==='p4'}))}
    }})}
    const signed=await signListingPhotos([...rows,rows[0]],()=>true)
-   const stale=await signListingPhotos(rows,()=>calls.length<3)
-   return [calls,signed.length,signed.every(x=>x.url==='url/'+x.path&&x.path!=='p4'),stale.length]
+   const cached=await signListingPhotos(rows,()=>true)
+   await signListingPhotos([],()=>true)
+   const stale=await signListingPhotos(rows,()=>calls.length<4)
+   return [calls,cached.length,signed.length,signed.every(x=>x.url==='url/'+x.path&&x.path!=='p4'),stale.length]
  })
- assert.deepEqual(result,[[50,2,50],52,true,0])
+ assert.deepEqual(result,[[50,2,1,50],51,52,true,0])
  for(const viewport of [320,360,390,430,768,1280]){
    if(width!==360)break
    await page.setViewportSize({width:viewport,height:844})
