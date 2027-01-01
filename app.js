@@ -901,9 +901,10 @@ function appointmentCard(l,standalone=false){
   if(l.status!=='chosen'||!q||(!isCustomer&&!isPro))return '';
   const title=(l.problems||[]).join(', ')||KAT[l.category]?.ad||'İş detayı';
   let badge='Planlanacak',kind='',body='';
-  if(!a){
+  if(!a||a.status==='released'){
     body=isCustomer?`<div class="appointment-section"><h4 data-label>İlk randevuyu öner</h4><p data-label>Uzmanın yanıtlaması için bir tarih ve saat seç.</p></div>${appointmentPicker(l.id,'Randevu öner')}`
       :'<div class="appointment-section"><h4 data-label>Müşterinin önerisi bekleniyor</h4><p data-label>Tarih ve saat önerildiğinde buradan yanıtlayabilirsin.</p></div>';
+    if(a){badge='Randevu iptal edildi';body='<p data-label>İş devam ediyor. Müşteri yeni bir zaman önerebilir.</p>'+(isCustomer?appointmentPicker(l.id,'Randevu öner'):body)}
   }else if(a.status==='confirmed'){
     badge='Kesinleşti';kind='confirmed';
     body=appointmentSlot(a,'Kesinleşen randevu')+`<details class="appointment-alternative">
@@ -1604,7 +1605,7 @@ function vAdmin(){
   const payCommission=Number(payStats.commission||0);
   const payPending=Number(payStats.pending||0);
   const payRows=payments.map(x=>{const cu=a.profiles[x.customer_id]||{},pr=a.profiles[x.pro_id]||{},at=latestAttempt[x.id];return `<article class="quote payment-admin"><div class="qhead"><div><h3>İş #${x.listing_id}</h3><p class="muted small">${esc(cu.name||'Müşteri')} → ${esc(pr.name||'Uzman')} · ${ago(x.created_at)}</p></div><span class="pill ${x.status==='paid'?'good':x.status==='failed'?'amber':''}">${esc(PAYMENT_STATUS[x.status]||x.status)}</span></div><div class="payment-admin-grid"><span>Net tutar <b>${x.payable_amount==null?'—':tl(x.payable_amount)}</b></span><span>Kart/online <b>${tl(x.provider_amount||0)}</b></span><span>Nakit <b>${tl(x.cash_amount||0)}</b></span><span>Komisyon <b>${tl(x.platform_commission_amount||0)}</b></span></div><p class="muted small">${esc(PAYMENTS[x.method]&&PAYMENTS[x.method].label||x.method)}${x.provider?' · '+esc(x.provider):''}</p>${at?`<div class="attempt-note"><span>Son ödeme denemesi</span><b>${esc(at.status)}</b><small>${ago(at.created_at)}${at.error_message?' · '+esc(at.error_message):''}</small></div>`:''}</article>`}).join('');
-  const supportRows=(a.support||[]).map(x=>{const p=a.profiles[x.user_id]||{};return `<article class="quote support-admin"><div class="qhead"><div><h3>${esc(x.subject)}</h3>${x.appointment_listing_id?`<small>İş #${esc(x.appointment_listing_id)} · ${esc(appointmentIssues[x.appointment_issue])}</small>`:''}<p class="muted small">${esc(p.name||'Kullanıcı')} · ${ago(x.created_at)}</p></div><span class="pill ${x.status==='resolved'||x.status==='closed'?'good':x.status==='in_progress'?'amber':''}">${x.status}</span></div><p class="qnote">${esc(x.message)}</p>${x.admin_response?`<p class="muted small">Yanıt: ${esc(x.admin_response)}</p>`:''}<div class="foot">${x.status==='open'?'<button class="btn ghost sm" data-a="adminSupport" data-v="'+x.id+'|in_progress">İşleme al</button>':''}${!['resolved','closed'].includes(x.status)?'<button class="btn ghost sm" data-a="adminSupport" data-v="'+x.id+'|resolved">Yanıtla & çöz</button>':''}</div></article>`}).join('');
+  const supportRows=(a.support||[]).map(x=>{const p=a.profiles[x.user_id]||{};return `<article class="quote support-admin"><div class="qhead"><div><h3>${esc(x.subject)}</h3>${x.appointment_listing_id?`<small>İş #${esc(x.appointment_listing_id)} · ${esc(appointmentIssues[x.appointment_issue])}</small>`:''}<p class="muted small">${esc(p.name||'Kullanıcı')} · ${ago(x.created_at)}</p></div><span class="pill ${x.status==='resolved'||x.status==='closed'?'good':x.status==='in_progress'?'amber':''}">${x.status}</span></div><p class="qnote">${esc(x.message)}</p>${x.admin_response?`<p class="muted small">Yanıt: ${esc(x.admin_response)}</p>`:''}<div class="foot">${x.appointment_issue&&['open','in_progress'].includes(x.status)?`<button class="btn ghost sm" data-a="adminSupport" data-v="${x.id}|release">Randevuyu iptal et ve yeniden planlamaya aç</button>`:''}${x.status==='open'?'<button class="btn ghost sm" data-a="adminSupport" data-v="'+x.id+'|in_progress">İşleme al</button>':''}${!['resolved','closed'].includes(x.status)?'<button class="btn ghost sm" data-a="adminSupport" data-v="'+x.id+'|resolved">Yanıtla & çöz</button>':''}</div></article>`}).join('');
   const deletionRows=(a.deletions||[]).map(x=>{const p=a.profiles[x.user_id]||{};return `<article class="quote deletion-admin"><div class="qhead"><div><h3>${esc(p.name||'Kullanıcı')}</h3><p class="muted small">${ago(x.created_at)} · ${esc(x.status)}</p></div><span class="pill ${x.status==='completed'?'good':x.status==='pending'?'amber':''}">${x.status==='pending'?'Bekliyor':x.status==='processing'?'İşleniyor':x.status==='completed'?'Tamamlandı':'Reddedildi'}</span></div>${x.reason?`<p class="qnote">${esc(x.reason)}</p>`:''}${x.admin_note?`<p class="muted small">Not: ${esc(x.admin_note)}</p>`:''}<div class="foot">${x.status==='pending'?'<button class="btn ghost sm" data-a="adminDeletion" data-v="'+x.id+'|processing">İşleme al</button>':''}${x.status!=='completed'?'<button class="btn ghost sm" data-a="adminDeletion" data-v="'+x.id+'|completed">İşlem kaydıyla kapat</button>':''}${x.status==='pending'?'<button class="btn ghost sm" data-a="adminDeletion" data-v="'+x.id+'|rejected">Reddet</button>':''}</div></article>`}).join('');
   const accounts=Object.values(a.profiles||{}).map(p=>{
     const name=p.name||'Kullanıcı';
@@ -1890,6 +1891,13 @@ const A={
   },
   async adminSupport(v){
     const [id,status]=String(v).split('|');if(!id||!status)return;
+    if(status==='release'){
+      const answer=prompt('Yalnızca randevu iptal edilir. İş ve ödeme bilgileri korunur. Talep sahibine iletilecek gerekçe:')?.trim();
+      if(!answer)return;
+      const r=await sb.rpc('release_appointment_slot',{ticket:id,answer});
+      if(r.error){toast(r.error.code==='PT409'?'Randevu değişti veya iş başladı. Talebi yeniden incele.':'Randevu değiştirilemedi.');return}
+      await loadAdmin();return
+    }
     let response=null;if(status==='resolved')response=prompt('Kullanıcıya gönderilecek yanıt:')||null;
     if(status==='resolved'&&!response?.trim())return;
     const r=await sb.rpc('admin_update_support_request',{p_request_id:id,p_status:status,p_response:response});
