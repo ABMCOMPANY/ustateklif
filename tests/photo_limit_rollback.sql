@@ -10,6 +10,12 @@ begin
     values(customer,'klima',array['Synthetic'],'Test','Mersin','Mezitli') returning id into job;
   prefix:=customer::text||'/'||job||'/';
   set local role authenticated;
+  insert into storage.objects(bucket_id,name,owner_id)
+    select 'listing-photos',prefix||i||'.png',customer::text from generate_series(0,4) i;
+  begin
+    insert into storage.objects(bucket_id,name,owner_id) values('listing-photos',prefix||'extra.png',customer::text);
+    raise exception 'Sixth file accepted';
+  exception when insufficient_privilege then null; end;
   insert into public.listing_photos(listing_id,owner,path,sort_order)
     select job,customer,prefix||i||'.png',i from generate_series(0,4) i;
   insert into public.listing_photos(listing_id,owner,path,sort_order)

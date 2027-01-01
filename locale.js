@@ -370,7 +370,7 @@ const interfaceLanguage=(()=>{
   "Ne zaman gelsin?": "متى تريد وصول المختص؟",
   "Fotoğraf ekle": "أضف صورة",
   "İsteğe bağlı": "اختياري",
-  "En fazla 5 fotoğraf, fotoğraf başına en fazla 8 MB. Fotoğraflarda telefon, açık adres veya kimlik bilgisi paylaşma.": "حتى ٥ صور، بحد ٨ ميغابايت للصورة. لا تشارك رقم الهاتف أو العنوان أو بيانات الهوية.",
+  "İlan başına 5, hesap başına toplam 25 fotoğraf, her biri en fazla 8 MB. Fotoğraflarda telefon, açık adres veya kimlik bilgisi paylaşma.": "٥ صور لكل طلب و٢٥ صورة للحساب، بحد ٨ ميغابايت للصورة. لا تشارك رقم الهاتف أو العنوان أو بيانات الهوية.",
   "Nerede?": "أين؟",
   "İl": "الولاية",
   "İlçe": "المنطقة",
