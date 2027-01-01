@@ -2,6 +2,19 @@ const interfaceLanguage=(()=>{
   let lang='tr';
   try{if(localStorage.getItem('tamisim.language')==='ar')lang='ar'}catch{}
   const labels={
+  "Kayıt numarası": "رقم السجل",
+  "İşlem kaydıyla kapat": "إغلاق مع سجل الإجراء",
+  "İşleme al": "بدء المعالجة",
+  "Reddet": "رفض",
+  "İşleniyor": "قيد المعالجة",
+  "Bekliyor": "قيد الانتظار",
+  "Tamamlandı": "مكتمل",
+  "Reddedildi": "مرفوض",
+  "Kullanıcı": "المستخدم",
+  "Not": "ملاحظة",
+  "Hesap silme talepleri": "طلبات حذف الحساب",
+  "Açık hesap silme talebi yok.": "لا توجد طلبات مفتوحة لحذف الحساب.",
+  "Kayıt numarasında 3–80 harf (A-Z), rakam, alt çizgi veya kısa çizgi kullan.": "استخدم لرقم السجل من ٣ إلى ٨٠ حرفًا لاتينيًا أو رقمًا أو شرطة سفلية أو شرطة قصيرة.",
   "Uzman görünümü": "وضع المختص",
   "Müşteri görünümü": "وضع العميل",
   "Uzmanlardan teklif almaya başla": "ابدأ بتلقي عروض المختصين",
