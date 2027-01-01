@@ -1,7 +1,7 @@
-import {chromium} from 'playwright-core'
+import {chromium,firefox} from 'playwright-core'
 import {server} from './preview.mjs'
 import assert from 'node:assert/strict'
-const browser=await chromium.launch({channel:'msedge',headless:true})
+const browser=process.env.NEX_BROWSER==='firefox'?await firefox.launch({headless:true}):await chromium.launch({channel:'msedge',headless:true})
 try{
  await new Promise(r=>server.listen(0,'127.0.0.1',r))
  const base='http://127.0.0.1:'+server.address().port

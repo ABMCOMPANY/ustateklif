@@ -37,8 +37,23 @@ jobs:
         with:
           name: postgres-${{ github.sha }}
           path: native-result.txt
+  firefox:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: node node_modules/playwright-core/cli.js install --with-deps firefox
+      - run: node qa/browser.mjs
+        env:
+          NEX_BROWSER: firefox
   local:
-    needs: postgres
+    needs: [postgres, firefox]
     if: always()
     name: TamIsim QA - SQL and browser
     runs-on: windows-latest
@@ -51,8 +66,8 @@ jobs:
         with:
           node-version: 24
       - run: npm ci --ignore-scripts
-      - name: Require successful PostgreSQL job
-        if: needs.postgres.result != 'success'
+      - name: Require PostgreSQL and Firefox
+        if: needs.postgres.result != 'success' || needs.firefox.result != 'success'
         run: exit 1
       - name: SQL and browser checks
         shell: pwsh
