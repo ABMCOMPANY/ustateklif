@@ -12,7 +12,7 @@ try{
  await page.route('**/*',async r=>{
    if(r.request().url()===base+'/app.js'){
      const res=await r.fetch()
-     return r.fulfill({response:res,body:(await res.text()).replace('/* QA_AUTH_HOOK */','window.authEvent=applyAuthEvent;').replace('/* QA_APP_HOOK */','window.testDraft={S,A,D,render,refresh,signListingPhotos,uploadExtension,paymentPlan,promoDiscount,blankDraft,persistListingDraft,readListingDraft,sb};')})
+     return r.fulfill({response:res,body:(await res.text()).replace('/* QA_AUTH_HOOK */','window.authEvent=applyAuthEvent;').replace('/* QA_APP_HOOK */','window.testDraft={S,A,D,appointmentCard,interfaceLanguage,render,refresh,signListingPhotos,uploadExtension,paymentPlan,promoDiscount,blankDraft,persistListingDraft,readListingDraft,sb};')})
    }
    return r.request().url().startsWith(base+'/')?r.continue():r.abort()
  })
@@ -29,6 +29,25 @@ try{
  await page.locator('.guest-home').waitFor({timeout:5000})
  assert.equal(await page.locator('html').getAttribute('lang'),'ar')
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
+ await page.evaluate(()=>{
+   const {S,D,appointmentCard,interfaceLanguage}=window.testDraft
+   const owner=crypto.randomUUID()
+   S.user={id:owner}
+   D.quotes[777]={pro:crypto.randomUUID()}
+   const listing={id:777,chosen_quote:777,status:'chosen',owner,problems:['Randevu'],city:'Ankara'}
+   const host=document.body.appendChild(document.createElement('div'))
+   host.innerHTML=appointmentCard(listing,true)
+   interfaceLanguage.apply()
+   if(!host.textContent.includes('بتوقيت تركيا')||host.querySelector('h3').textContent!=='Randevu'||host.querySelector('h1').textContent!=='تفاصيل الموعد')throw Error('Arabic appointment labels')
+   D.appointments[777]={status:'confirmed',revision:1,proposed_at:'2030-02-02T11:00:00Z'}
+   host.innerHTML=appointmentCard(listing,true)
+   interfaceLanguage.apply()
+   if(!host.textContent.includes('عدم الحضور'))throw Error('Arabic appointment support')
+   host.remove()
+   delete D.appointments[777]
+   delete D.quotes[777]
+   S.user=null
+ })
  await page.locator('[data-language="tr"]').click()
  assert.equal(await page.locator('html').getAttribute('dir'),'ltr')
  await page.locator('[data-a="requireAuth"][data-v="newIlan"]:visible').first().click({timeout:3000})

@@ -878,21 +878,21 @@ function appointmentPicker(id,submitLabel){
   const max=appointmentInputValue(new Date(Date.now()+90*24*60*60*1000)).slice(0,10);
   return `<div class="appointment-picker">
     <div class="appointment-picker-grid">
-      <label>Tarih<input id="appointment-date-${id}" type="date" min="${min}" max="${max}" value="${esc(draft.date)}"></label>
-      <label>Saat<input id="appointment-time-${id}" type="time" step="300" value="${esc(draft.time)}"></label>
+      <label><span data-label>Tarih</span><input id="appointment-date-${id}" type="date" min="${min}" max="${max}" value="${esc(draft.date)}"></label>
+      <label><span data-label>Saat</span><input id="appointment-time-${id}" type="time" step="300" value="${esc(draft.time)}"></label>
     </div>
-    <p class="appointment-choice" id="appointment-choice-${id}" aria-live="polite">${iso?esc(appointmentText(iso))+' · ':''}Türkiye saati</p>
-    <button type="button" class="appointment-primary" data-a="proposeAppointment" data-v="${id}">${submitLabel}</button>
+    <p class="appointment-choice" id="appointment-choice-${id}" aria-live="polite">${iso?esc(appointmentText(iso))+' · ':''}${uiText('Türkiye saati')}</p>
+    <button type="button" class="appointment-primary" data-a="proposeAppointment" data-v="${id}">${uiText(submitLabel)}</button>
   </div>`;
 }
 function appointmentSlot(a,label){
   const date=new Date(a.proposed_at);
-  if(!a.proposed_at||!Number.isFinite(date.getTime()))return '<p class="appointment-feedback">Randevu zamanı görüntülenemiyor.</p>';
+  if(!a.proposed_at||!Number.isFinite(date.getTime()))return '<p class="appointment-feedback" data-label>Randevu zamanı görüntülenemiyor.</p>';
   const format=options=>new Intl.DateTimeFormat(interfaceLanguage.locale(),{timeZone:'Europe/Istanbul',...options}).format(date);
   return `<div class="appointment-slot">
     <div class="appointment-calendar" aria-hidden="true"><span>${format({month:'short'})}</span><b>${format({day:'numeric'})}</b></div>
-    <div><h4>${label}</h4><time datetime="${esc(a.proposed_at)}">${format({dateStyle:'long'})}</time>
-      <p class="appointment-zone">${format({weekday:'long'})} · <strong>${format({timeStyle:'short'})}</strong> (Türkiye saati)</p></div>
+    <div><h4>${uiText(label)}</h4><time datetime="${esc(a.proposed_at)}">${format({dateStyle:'long'})}</time>
+      <p class="appointment-zone">${format({weekday:'long'})} · <strong>${format({timeStyle:'short'})}</strong> (${uiText('Türkiye saati')})</p></div>
   </div>`;
 }
 const appointmentIssues={cancel:'İptal talebi',reschedule:'Saat değişikliği',no_show:'Randevuya gelinmedi',dispute:'İşle ilgili uyuşmazlık'};
@@ -902,14 +902,14 @@ function appointmentCard(l,standalone=false){
   const title=(l.problems||[]).join(', ')||KAT[l.category]?.ad||'İş detayı';
   let badge='Planlanacak',kind='',body='';
   if(!a){
-    body=isCustomer?`<div class="appointment-section"><h4>İlk randevuyu öner</h4><p>Uzmanın yanıtlaması için bir tarih ve saat seç.</p></div>${appointmentPicker(l.id,'Randevu öner')}`
-      :'<div class="appointment-section"><h4>Müşterinin önerisi bekleniyor</h4><p>Tarih ve saat önerildiğinde buradan yanıtlayabilirsin.</p></div>';
+    body=isCustomer?`<div class="appointment-section"><h4 data-label>İlk randevuyu öner</h4><p data-label>Uzmanın yanıtlaması için bir tarih ve saat seç.</p></div>${appointmentPicker(l.id,'Randevu öner')}`
+      :'<div class="appointment-section"><h4 data-label>Müşterinin önerisi bekleniyor</h4><p data-label>Tarih ve saat önerildiğinde buradan yanıtlayabilirsin.</p></div>';
   }else if(a.status==='confirmed'){
     badge='Kesinleşti';kind='confirmed';
     body=appointmentSlot(a,'Kesinleşen randevu')+`<details class="appointment-alternative">
       <summary data-label>Randevu için destek al</summary>
       <p data-label>Destek talebi randevuyu değiştirmez veya iptal etmez.</p>
-      ${Object.entries(appointmentIssues).map(([kind,title])=>`<button type="button" class="btn ghost sm" data-a="appointmentSupport" data-v="${l.id}|${a.revision}|${kind}">${title}</button>`).join('')}
+      ${Object.entries(appointmentIssues).map(([kind,title])=>`<button type="button" class="btn ghost sm" data-a="appointmentSupport" data-v="${l.id}|${a.revision}|${kind}">${uiText(title)}</button>`).join('')}
     </details>`;
   }else if(a.status==='awaiting_expert'||a.status==='awaiting_customer'){
     const waitingExpert=a.status==='awaiting_expert',canRespond=waitingExpert?isPro:isCustomer;
@@ -928,16 +928,16 @@ function appointmentCard(l,standalone=false){
     badge='Durum bilinmiyor';
   }
   const name=D.profiles[isCustomer?q.pro:l.owner]?.name;
-  const badgeHtml=`<span class="appointment-status ${kind}">${badge}</span>`;
-  const header=standalone?`<button type="button" data-a="closeAppointment" aria-label="Aktif işime dön">←</button><h1 id="appointment-title-${l.id}">Randevu detayları</h1>`
-    :`<h2 id="appointment-title-${l.id}">Randevu</h2>${badgeHtml}`;
+  const badgeHtml=`<span class="appointment-status ${kind}">${uiText(badge)}</span>`;
+  const header=standalone?`<button type="button" data-a="closeAppointment" data-local-aria-label aria-label="Aktif işime dön">←</button><h1 id="appointment-title-${l.id}" data-label>Randevu detayları</h1>`
+    :`<h2 id="appointment-title-${l.id}" data-label>Randevu</h2>${badgeHtml}`;
   const error=appointmentFeedback?.id===l.id&&appointmentFeedback.user===uid()?appointmentFeedback.message:'';
   return `<section class="appointment-card" id="appointment-card-${l.id}" aria-labelledby="appointment-title-${l.id}" tabindex="-1">
     <header class="appointment-head">${header}</header>
     <div class="appointment-body"><div class="appointment-context">${standalone?badgeHtml:''}<h3>${esc(title)}</h3><p>${esc(locText(l))}</p>
-      ${name?`<dl><dt>${isCustomer?'Seçilen uzman':'Müşteri'}</dt><dd>${esc(name)}</dd></dl>`:''}
-      ${l.when_text?`<dl><dt>İlandaki zaman tercihi</dt><dd>${esc(l.when_text)}</dd></dl>`:''}</div>
-      ${body}${error?`<p class="appointment-feedback" role="alert" tabindex="-1">${esc(error)}</p>`:''}
+      ${name?`<dl><dt data-label>${isCustomer?'Seçilen uzman':'Müşteri'}</dt><dd>${esc(name)}</dd></dl>`:''}
+      ${l.when_text?`<dl><dt data-label>İlandaki zaman tercihi</dt><dd>${esc(l.when_text)}</dd></dl>`:''}</div>
+      ${body}${error?`<p class="appointment-feedback" role="alert" tabindex="-1">${esc(uiText(error))}</p>`:''}
     </div></section>`;
 }
 
@@ -2478,7 +2478,7 @@ function updateAppointmentDraft(el){
   const id=Number(m[2]);if(!Number.isSafeInteger(id)||id<1)return true;
   const d=appointmentDraft(id);d[m[1]]=el.value;S.appointmentDrafts[id]=d;
   const iso=appointmentIso(appointmentDraftValue(id)),p=document.getElementById(`appointment-choice-${id}`);
-  if(p)p.textContent=(iso?appointmentText(iso)+' · ':'')+'Türkiye saati';
+  if(p)p.textContent=(iso?appointmentText(iso)+' · ':'')+uiText('Türkiye saati');
   if(appointmentFeedback?.id===id&&appointmentFeedback.user===uid()){
     appointmentFeedback=null;
     el.closest('.appointment-card')?.querySelector('[role="alert"]')?.remove();
