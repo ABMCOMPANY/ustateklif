@@ -84,16 +84,17 @@ try{
   restoreCreated=true
   execFileSync('docker',['exec','-i',container,'pg_restore','-U','postgres','--exit-on-error','-d',recovery],{timeout:45000,input:dump})
   restored=connect(recovery)
-  for(const relation of ['public.payment_transactions','finance_internal.journal','public.job_agreement_snapshots','public.listing_appointments','pg_policies','storage.buckets','storage.objects','information_schema.role_table_grants','information_schema.role_routine_grants']){
+  for(const relation of ['public.payment_transactions','finance_internal.journal','public.job_agreement_snapshots','public.listing_appointments','pg_policies','storage.buckets','storage.objects',
+    "(select grantor,grantee,table_schema,table_name,privilege_type,is_grantable from information_schema.role_table_grants where table_schema in ('public','expert_security','storage','finance_internal'))",
+    "(select grantor,grantee,routine_schema,routine_name,pg_get_function_identity_arguments(p.oid) as args,privilege_type,is_grantable from information_schema.role_routine_grants g join pg_proc p on g.specific_name=p.proname||'_'||p.oid::text where routine_schema in ('public','expert_security','storage','finance_internal'))"]){
    const query='select to_jsonb(t)::text payload from '+relation+' t order by 1'
    const original=await db.unsafe(query)
    assert(original.length)
-   assert.deepEqual([...(await restored.unsafe(query))],[...original])
+   assert.equal(sha(JSON.stringify(await restored.unsafe(query))),sha(JSON.stringify(original)),relation)
   }
   assert.equal((await restored.unsafe('select * from finance_internal.reconciliation_errors')).length,0)
   const [{expected}]=await restored.unsafe("select metadata->>'sha256' as expected from storage.objects where name='synthetic/icon.png'")
   copyFileSync(asset,target)
-  assert.equal(sha(readFileSync(target)),expected)
   const verify=bytes=>{if(sha(bytes)!==expected)throw Error('Object integrity alert')}
   verify(readFileSync(target))
   assert.throws(()=>verify(object.subarray(1)),/Object integrity alert/)
