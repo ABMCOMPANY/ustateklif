@@ -17,7 +17,7 @@ try{
    return r.request().url().startsWith(base+'/')?r.continue():r.abort()
  })
  await page.goto(base)
- await page.waitForTimeout(350)
+ await page.locator('.guest-hero-person').evaluate(async img=>{await img.decode();if(!img.currentSrc.endsWith('/hero-person.webp'))throw Error('Unexpected hero source')})
  console.log(width,errors,(await page.locator('body').innerText()).slice(0,115))
  assert.deepEqual(errors,[])
  assert.ok(await page.locator('button').count()>2)

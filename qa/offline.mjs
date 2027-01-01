@@ -8,11 +8,11 @@ const sdk=JSON.parse(readFileSync('vendor/supabase.json'))
 assert.equal('sha384-'+createHash('sha384').update(readFileSync('vendor/supabase.js')).digest('base64'),sdk.integrity)
 for(const file of ['index.html','sw.js'])assert.ok(readFileSync(file,'utf8').includes(sdk.integrity))
 const allowed=new Set(['index.html','app.js','vendor/supabase.js','config.js','locale.js','turkiye-locations.js','sw.js',
- 'manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png','hero-person.png'])
+ 'manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png','hero-person.png','hero-person.webp'])
 const server=createServer((req,res)=>{
  const file=req.url.slice('/demo/'.length)||'index.html'
  if(!req.url.startsWith('/demo/')||!allowed.has(file))return res.writeHead(404).end()
- res.setHeader('Content-Type',file.endsWith('.js')?'application/javascript':file.endsWith('.png')?'image/png':
+ res.setHeader('Content-Type',file.endsWith('.js')?'application/javascript':file.endsWith('.webp')?'image/webp':file.endsWith('.png')?'image/png':
    file.endsWith('.html')?'text/html;charset=utf-8':'application/manifest+json')
  res.end(file==='config.js'?"window.USTATEKLIF_CONFIG={SUPABASE_URL:'https://offline.invalid',SUPABASE_KEY:'synthetic'}":readFileSync(file))
 })
