@@ -212,13 +212,14 @@ function commitNavigation(before,action){
 }
 if('scrollRestoration' in history)history.scrollRestoration='manual';
 window.addEventListener('popstate',e=>{if(e.state&&e.state.app===NAV_STATE_KEY)restoreNavigation(e.state)});
-const emptyD=()=>({listings:{},mine:[],open:[],quotes:{},counts:{},profiles:{},expertAuth:{},stats:{},msgs:{},preMsgs:{},photos:{},paymentChoices:{},paymentRecords:{},appointments:{},workflows:{},snapshots:{},reviews:{},verifications:[],partners:{},notifications:[],blocks:[],sig:'',qMine:undefined});
+const emptyD=()=>({listings:{},mine:[],open:[],quotes:{},counts:{},profiles:{},expertAuth:{},stats:{},preMsgs:{},photos:{},paymentChoices:{},paymentRecords:{},appointments:{},workflows:{},snapshots:{},reviews:{},verifications:[],partners:{},notifications:[],blocks:[],sig:'',qMine:undefined});
 let D=emptyD();
 
 const uid=()=>S.user&&S.user.id;
 let sessionEpoch=0;
 function resetAccountState(){
   sessionEpoch++;
+  jobChat=null;
   clearTimeout(kickT);
   appointmentFeedback=null;
   Object.assign(S,{
@@ -683,10 +684,9 @@ async function refreshSessionData(me,current){
   const ids=[...pids];
   const partyIds=Object.values(listings).filter(l=>l.status!=='open'&&(l.owner===me||(quotes[l.chosen_quote]&&quotes[l.chosen_quote].pro===me))).map(l=>l.id);
   const listingIds=Object.keys(listings).map(Number);
-  const [pr,st,ms,pm,ph,pc,pt,ap,wf,sn,rv,vr,pa,cashReview]=await Promise.all([
+  const [pr,st,pm,ph,pc,pt,ap,wf,sn,rv,vr,pa,cashReview]=await Promise.all([
     profileCards(ids).then(chk),
     sb.from('pro_stats').select('*').in('pro_id',ids).then(chk),
-    messageHistory('messages','listing_id',partyIds,current),
     messageHistory('preselection_messages','quote_id',quoteIds,current),
     listingIds.length?sb.from('listing_photos').select('id,listing_id,path,sort_order').in('listing_id',listingIds).order('sort_order').then(chk):[],
     listingIds.length?sb.from('listing_payment_choices').select('listing_id,quote_id,method,deposit_percent,promotion_id,discount_amount,customer_cash_confirmed_at,pro_cash_confirmed_at,cash_confirmed_at,created_at').in('listing_id',listingIds).then(chk):[],
@@ -708,7 +708,6 @@ async function refreshSessionData(me,current){
   if(!current())return false;
   const profiles={};pr.forEach(p=>{profiles[p.id]=p});
   const stats={};st.forEach(s=>{stats[s.pro_id]=s});
-  const msgs={};ms.forEach(m=>{(msgs[m.listing_id]=msgs[m.listing_id]||[]).push(m)});
   const preMsgs={};pm.forEach(m=>{(preMsgs[m.quote_id]=preMsgs[m.quote_id]||[]).push(m)});
   const paymentChoices={};pc.forEach(x=>{paymentChoices[x.listing_id]=x});
   const flags=new Map(cashReview.map(row=>[String(row.listing_id),row.needs_review]));
@@ -718,11 +717,11 @@ async function refreshSessionData(me,current){
   const snapshots={};sn.forEach(x=>{snapshots[x.listing_id]=x});
   const reviews={};rv.forEach(x=>{reviews[x.listing_id]=x});
   const partners={};pa.forEach(x=>{partners[x.id]=x});
-  const sig=JSON.stringify({listings,quotes,counts,profiles,stats,msgs,preMsgs,paymentChoices,paymentRecords,appointments,workflows,snapshots,reviews,verifications:vr,partners,notifications,photos:Object.fromEntries(Object.entries(photos).map(([k,v])=>[k,v.map(x=>x.path)]))});
+  const sig=JSON.stringify({listings,quotes,counts,profiles,stats,preMsgs,paymentChoices,paymentRecords,appointments,workflows,snapshots,reviews,verifications:vr,partners,notifications,photos:Object.fromEntries(Object.entries(photos).map(([k,v])=>[k,v.map(x=>x.path)]))});
   const changed=sig!==D.sig;
   if(D.qMine!==undefined&&qMine.length>D.qMine)toast('Yeni teklif geldi');
   const mergedStats=S.expertsLoaded?{...(D.stats||{}),...stats}:stats;
-  D={listings,mine,open,quotes,counts,profiles,expertAuth:D.expertAuth||{},stats:mergedStats,msgs,preMsgs,photos,paymentChoices,paymentRecords,appointments,workflows,snapshots,reviews,verifications:vr,partners,notifications,blocks,sig,qMine:qMine.length};
+  D={listings,mine,open,quotes,counts,profiles,expertAuth:D.expertAuth||{},stats:mergedStats,preMsgs,photos,paymentChoices,paymentRecords,appointments,workflows,snapshots,reviews,verifications:vr,partners,notifications,blocks,sig,qMine:qMine.length};
   if(profiles[me])S.profile=profiles[me];
   return changed;
 }
@@ -746,6 +745,7 @@ function kick(){
   clearTimeout(kickT);
   kickT=setTimeout(async()=>{
     if(!current()||!S.user||S.busy||document.hidden||!navigator.onLine||document.activeElement?.matches('[id^="appointment-date-"],[id^="appointment-time-"]'))return;
+    if(jobChat)void readChat(jobChat);
     try{if(await refresh()&&current())render()}catch(e){if(current())console.error(e)}
   },400);
 }
@@ -794,7 +794,7 @@ function conversationRows(messages,senderKey,otherRole,empty){
     const date=new Date(message.created_at||NaN);
     const time=Number.isFinite(date.getTime())?`<time datetime="${esc(date.toISOString())}">${esc(messageClock().format(date))}</time>`:'';
     return `<div class="conversation-row${mine?' mine':''}"><div class="conversation-bubble">
-      <div class="conversation-meta"><strong>${mine?'Sen':otherRole}</strong>${time}</div>
+      <div class="conversation-meta"><strong>${mine?uiText('Sen'):uiText(otherRole)}</strong>${time}</div>
       <p>${esc(message.body)}</p></div></div>`;
   }).join('');
 }
@@ -808,6 +808,60 @@ function conversationFeedback(key){
   const feedback=S.conversationFeedback;
   return feedback?.key===key?`<p class="conversation-error" role="alert">${esc(feedback.message)}</p>`:'';
 }
+let jobChat=null;
+function paintChat(chat,older=false){
+  const log=$('#msgs');
+  if(!log||chat!==jobChat||log.dataset.job!==String(chat.id))return;
+  const offset=log.scrollHeight-log.scrollTop;
+  const follow=offset-log.clientHeight<40;
+  const button=chat.error||chat.more?'<button type="button" class="btn ghost sm" data-a="chatHistory">'+uiText(chat.error?'Tekrar dene':'Önceki mesajlar')+'</button>':'';
+  log.innerHTML=button+conversationRows(chat.rows,'sender',uiText(log.dataset.role),
+    uiText(chat.error?'Mesajlar alınamadı.':chat.loaded?'Henüz mesaj yok. İşin ayrıntılarını burada konuşabilirsin.':'Mesajlar yükleniyor…'));
+  log.scrollTop=older?Math.max(0,log.scrollHeight-offset):follow?log.scrollHeight:log.scrollTop;
+}
+async function readChat(chat,older=false){
+  if(!chat||chat!==jobChat)return;
+  if(chat.busy){if(!older)chat.again=true;return}
+  const current=sessionGuard();
+  chat.busy=true;
+  const cursor=older?chat.rows[0]?.id:null;
+  try{
+    let q=sb.from('messages').select('id,sender,body,created_at').eq('listing_id',chat.id).order('id',{ascending:false}).limit(51);
+    if(cursor)q=q.lt('id',cursor);
+    const {data,error}=await q;
+    if(!current()||chat!==jobChat)return;
+    if(error)throw error;
+    const page=data.slice(0,50).reverse();
+    const prev=chat.rows;
+    const wasError=chat.error;
+    chat.error=false;chat.loaded=true;
+    if(cursor){
+      chat.rows=page.concat(prev);
+      chat.more=data.length>50;
+    }else{
+      const join=page.length?prev.findIndex(x=>x.id===page[0].id):-1;
+      chat.rows=join>0&&data.length>50?prev.slice(0,join).concat(page):page;
+      if(join<=0||data.length<=50)chat.more=data.length>50;
+      if(!wasError&&prev.length&&prev.length===chat.rows.length&&prev.at(-1).id===chat.rows.at(-1).id)return;
+    }
+    paintChat(chat,!!cursor);
+  }catch{
+    if(current()&&chat===jobChat){chat.error=true;chat.retryOlder=!!cursor;paintChat(chat)}
+  }finally{
+    chat.busy=false;
+    if(chat.again&&current()&&chat===jobChat){chat.again=false;void readChat(chat)}
+  }
+}
+function mountChat(){
+  const log=$('#msgs');
+  if(!log||!uid()){jobChat=null;return}
+  const id=Number(log.dataset.job);
+  if(!Number.isSafeInteger(id))return;
+  if(jobChat?.id===id){paintChat(jobChat);return}
+  jobChat={id,rows:[],loaded:false,more:false};
+  paintChat(jobChat);
+  void readChat(jobChat);
+}
 function chatBox(l,partner,canSend){
   const isCustomer=l.owner===uid();
   const other=D.profiles[isCustomer?chosenQ(l)?.pro:l.owner];
@@ -815,7 +869,7 @@ function chatBox(l,partner,canSend){
   const back='<button type="button" class="conversation-back" data-conversation-return aria-label="İş detayına dön">←</button>';
   return `<section class="chat modern-chat conversation" aria-label="Seçilmiş iş sohbeti">
     ${conversationHeader('İş sohbeti',other?.name?partner:'',role,other?.identity_verified,back)}
-    <div class="conversation-log" id="msgs" role="log" aria-label="İş mesajları" tabindex="0">${conversationRows(D.msgs[l.id]||[],'sender',role,'Henüz mesaj yok. İşin ayrıntılarını burada konuşabilirsin.')}</div>
+    <div class="conversation-log" id="msgs" data-job="${l.id}" data-role="${role}" role="log" data-local-aria-label="" aria-label="İş mesajları" tabindex="0"></div>
     ${canSend?`<div class="conversation-body">
       ${conversationFeedback('job:'+l.id)}
       <div class="conversation-composer"><input class="in" id="chat-input" aria-label="İş mesajı" placeholder="Mesajını yaz…" autocomplete="off" maxlength="1000"><button type="button" data-a="send" data-label>Gönder</button></div>
@@ -1757,6 +1811,8 @@ function upd(){
   submit.disabled=sending||!priceValid||!hasPayment;
 }
 function render(){
+  const previousLog=$('#msgs');
+  const oldScroll=previousLog&&previousLog.scrollHeight-previousLog.scrollTop-previousLog.clientHeight>40?previousLog.scrollTop:null;
   const filterScroll=$('.expert-filter-row')?.scrollLeft;
   const act=document.activeElement;
   const id=act&&act.id,val=act&&act.value;let ss=null;
@@ -1812,8 +1868,9 @@ function render(){
     const nb=(D.notifications||[]).filter(n=>!n.read_at).length,b=$('#notifbadge');if(b){b.hidden=!nb;b.textContent=nb>99?'99+':String(nb)}
   }
   interfaceLanguage.apply();
+  mountChat();
   if(id){const n=document.getElementById(id);if(n){if(val!==undefined&&id!=='phone-code'&&n.tagName!=='BUTTON'&&!id.startsWith('pre-message-'))n.value=val;n.focus({preventScroll:true});try{if(ss!=null)n.setSelectionRange(ss,ss)}catch(e){}}}
-  document.querySelectorAll('.conversation-log').forEach(log=>{log.scrollTop=log.scrollHeight});
+  document.querySelectorAll('.conversation-log').forEach(log=>{log.scrollTop=oldScroll!=null&&log.id==='msgs'&&log.dataset.job===previousLog?.dataset.job?oldScroll:log.scrollHeight});
   upd();
   syncNavigationHistory();
 }
@@ -2300,6 +2357,7 @@ const A={
     delete S.preDrafts[id];delete S.preRequestIds[id];S.preThread=id;
     await refresh();toast('Mesaj gönderildi.');
   },
+  async chatHistory(){const chat=jobChat;await readChat(chat,chat?.error?chat.retryOlder:true)},
   async send(){
     const inp=$('#chat-input'),t=inp&&inp.value.trim();if(!t)return;
     const key='job:'+S.sel;
@@ -2314,6 +2372,7 @@ const A={
       if(!current())return;
       if(r.error)throw r.error;
       if(S.messageRetry===pending)S.messageRetry=null;
+      if(jobChat?.id===listing)await readChat(jobChat);
     }catch(error){
       if(!inp.value)inp.value=t;
       S.conversationFeedback={key,message:errMsg(error)};
@@ -2386,6 +2445,7 @@ const A={
 };
 async function run(a,v,el){
   const f=A[a];if(!f)return;
+  if(a==='chatHistory'){await f();$('#msgs')?.focus({preventScroll:true});return}
   const before=navSnapshot();
   let result;
   if(NET.has(a)){if(S.busy)return;S.busy=true;document.body.style.cursor='progress'}

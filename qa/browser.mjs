@@ -12,7 +12,7 @@ try{
  await page.route('**/*',async r=>{
    if(r.request().url()===base+'/app.js'){
      const res=await r.fetch()
-     return r.fulfill({response:res,body:(await res.text()).replace('/* QA_AUTH_HOOK */','window.authEvent=applyAuthEvent;').replace('/* QA_APP_HOOK */','window.testDraft={S,A,D,appointmentCard,interfaceLanguage,render,refresh,signListingPhotos,uploadExtension,paymentPlan,promoDiscount,blankDraft,persistListingDraft,readListingDraft,sb};')})
+     return r.fulfill({response:res,body:(await res.text()).replace('/* QA_AUTH_HOOK */','window.authEvent=applyAuthEvent;').replace('/* QA_APP_HOOK */','window.testDraft={S,A,D,mountChat,appointmentCard,interfaceLanguage,render,refresh,signListingPhotos,uploadExtension,paymentPlan,promoDiscount,blankDraft,persistListingDraft,readListingDraft,sb};')})
    }
    return r.request().url().startsWith(base+'/')?r.continue():r.abort()
  })
@@ -197,6 +197,25 @@ try{
    if(!S.phonePending||S.profile?.phone_verified)throw Error('Phone verification bypass')
    A.cancelPhone()
    config.PHONE_VERIFICATION_ENABLED=false
+   const fixture=document.createElement('div')
+   fixture.innerHTML='<div id="msgs" data-role="Uzman" data-job="88"></div>'
+   document.body.append(fixture)
+   let reads=0
+   sb.from=table=>{
+     if(table!=='messages')throw Error('Unexpected table')
+     const query={select:()=>query,eq:(col,id)=>{if(col!=='listing_id'||id!==88)throw Error('scope');return query},
+       order:()=>query,limit:n=>{if(n!==51)throw Error('budget');return query},
+       lt:(key,id)=>{if(key!=='id'||id!==11)throw Error('cursor');query.end=id-1;return query},
+       then:resolve=>{reads++;const end=query.end||60;resolve({data:Array.from({length:Math.min(end,51)},(_,i)=>({id:end-i,body:'line '+(end-i),sender:'other'}))})}}
+     return query
+   }
+   window.testDraft.mountChat()
+   await new Promise(resolve=>setTimeout(resolve,0))
+   if(fixture.querySelectorAll('.conversation-row').length!==50)throw Error('message page')
+   await A.chatHistory()
+   if(reads!==2||fixture.querySelectorAll('.conversation-row').length!==60||fixture.querySelector('p').textContent!=='line 1')throw Error('older messages')
+   fixture.remove()
+   window.testDraft.mountChat()
    let pools=0
    sb.rpc=async name=>{if(name==='expert_job_pool')pools++;return {data:[]}}
    sb.from=()=>empty
