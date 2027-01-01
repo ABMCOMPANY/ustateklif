@@ -1,0 +1,93 @@
+name: TamIsim QA
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      db:
+        image: postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
+        env:
+          POSTGRES_PASSWORD: local-${{ github.run_id }}-${{ github.run_attempt }}
+        ports:
+          - 127.0.0.1:55439:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: npm audit --audit-level=high
+      - name: Concurrent jobs and replay
+        env:
+          NEX_PG_CONTAINER: ${{ job.services.db.id }}
+          NEX_LOCAL_TEST_PASSWORD: local-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          set -o pipefail
+          git rev-parse HEAD > native-result.txt
+          node qa/finance-upgrade.mjs --native 2>&1 | tee -a native-result.txt
+          node qa/race.mjs 2>&1 | tee -a native-result.txt
+          node qa/capacity.mjs --short 2>&1 | tee -a native-result.txt
+        shell: bash
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: postgres-${{ github.sha }}
+          path: native-result.txt
+  firefox:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: node node_modules/playwright-core/cli.js install --with-deps firefox
+      - run: node qa/browser.mjs && node qa/offline.mjs
+        env:
+          NEX_BROWSER: firefox
+  local:
+    needs: [postgres, firefox]
+    if: always()
+    name: TamIsim QA - SQL and browser
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - name: Require PostgreSQL and Firefox
+        if: needs.postgres.result != 'success' || needs.firefox.result != 'success'
+        run: exit 1
+      - name: Chrome
+        env:
+          NEX_BROWSER: chrome
+        run: |
+          node qa/browser.mjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node qa/offline.mjs
+      - name: SQL and browser checks
+        shell: pwsh
+        run: |
+          git rev-parse HEAD | Set-Content qa-result.txt
+          npm test 2>&1 | Tee-Object -FilePath qa-result.txt -Append
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: qa-${{ github.sha }}
+          path: qa-result.txt

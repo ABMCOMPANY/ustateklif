@@ -1,0 +1,13 @@
+{
+  "name": "@supabase/supabase-js",
+  "version": "2.121.0",
+  "dependencies": {
+    "@supabase/auth-js": "2.121.0",
+    "@supabase/storage-js": "2.121.0",
+    "@supabase/realtime-js": "2.121.0",
+    "@supabase/functions-js": "2.121.0",
+    "@supabase/postgrest-js": "2.121.0"
+  },
+  "integrity": "sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p",
+  "tarballIntegrity": "sha512-SvsOszZwEBWk3UFlt8uaRcrKjPVnL56rj3qTEVk7FpoB4neJfZac4cc9yKSpvSeYamtJUAL23nkedcfzjAZavQ=="
+}

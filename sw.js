@@ -1,15 +1,14 @@
 // Yalnız statik uygulama kabuğu önbelleğe alınır; kullanıcı/API cevapları alınmaz.
-const CACHE = 'tamisim-static-v56';
+const CACHE = 'tamisim-static-v134';
 const ROOT_URL = self.registration.scope;
 const HTML_URL = new URL('./index.html', ROOT_URL).href;
 const SHELL = [
-  './config.js', './turkiye-locations.js',
-  './manifest.webmanifest', './icon-192.png', './icon-512.png', './hero-person.png',
+  './locale.js', './app.js', './vendor/supabase.js', './config.js', './turkiye-locations.js',
+  './manifest.webmanifest', './icon-192.png', './icon-512.png',
 ];
+const HERO_TYPES = new Map(['webp','png'].map(ext=>[new URL('./hero-person.'+ext,ROOT_URL).href,'image/'+ext]));
+for (const width of [480,840]) HERO_TYPES.set(new URL('./hero-person-'+width+'.webp',ROOT_URL).href,'image/webp');
 const SHELL_URLS = new Set(SHELL.map((path) => new URL(path, self.registration.scope).href));
-// index.html'deki sabit sürümlü tarayıcı betiği. Supabase API URL'leri dahil değildir.
-const SDK_URL = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';
-
 // İki giriş adresi tek bir anonim, statik HTML kopyasını paylaşır.
 function fetchHtml() {
   return fetch(HTML_URL, { mode: 'same-origin', credentials: 'omit', redirect: 'error', cache: 'no-store' });
@@ -25,7 +24,7 @@ function isPublicHtml(res) {
 
 self.addEventListener('install', (e) => {
   const assets = [...SHELL_URLS].map((url) =>
-    new Request(url, { cache: 'reload', credentials: 'omit', redirect: 'error' })
+    new Request(url, { integrity: url.endsWith('/vendor/supabase.js') ? 'sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p' : '', cache: 'reload', credentials: 'omit', redirect: 'error' })
   );
   e.waitUntil((async () => {
     const html = await fetchHtml();
@@ -40,31 +39,13 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => /^tamisim-static-v\d+$/.test(k) && k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => /^tamisim-static-(?:v|recovery-)\d+$/.test(k) && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
 
-async function loadSdk(req) {
-  try {
-    const cache = await caches.open(CACHE);
-    const cached = await cache.match(SDK_URL);
-    if (cached) return cached;
-
-    const res = await fetch(SDK_URL, {
-      mode: 'cors', credentials: 'omit', redirect: 'error', cache: 'no-store',
-    });
-    if (res.ok && /^(application|text)\/javascript(?:\s*;|$)/i.test(res.headers.get('content-type') || '')) {
-      await cache.put(SDK_URL, res.clone()).catch(() => {});
-      return res;
-    }
-    if (!res.ok) return res;
-  } catch (_) {
-    // A CORS or cache error must not prevent the browser's normal script request.
-  }
-  return fetch(req, { credentials: 'omit', cache: 'no-store' });
-}
-
+// Only static shell resources are eligible. Never mask authentication or authorization errors.
+const transient=status=>[500,502,503,504].includes(status);
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || req.headers.has('authorization')) return;
@@ -78,6 +59,10 @@ self.addEventListener('fetch', (e) => {
         const cache = await caches.open(CACHE);
         return (await cache.match(HTML_URL)) || Response.error();
       }
+      if (transient(res.status)) {
+        const cache=await caches.open(CACHE);
+        return (await cache.match(HTML_URL)) || res;
+      }
       if (isPublicHtml(res)) {
         await caches.open(CACHE).then(cache => cache.put(HTML_URL, res.clone())).catch(() => {});
       }
@@ -85,15 +70,29 @@ self.addEventListener('fetch', (e) => {
     })());
     return;
   }
-  if (req.url === SDK_URL && req.destination === 'script') {
-    e.respondWith(loadSdk(req));
+  // Yalnız açıkça listelenen statik URL'ler. Sorgulu URL'ler ve API yanıtları önbelleğe girmez.
+  // A missing promotional image must not block installation of the app shell.
+  if (HERO_TYPES.has(req.url) && req.destination === 'image') {
+    e.respondWith((async () => {
+      const cache = await caches.open(CACHE);
+      const stored = await cache.match(req.url);
+      if (stored) return stored;
+      const image = await fetch(req.url, {credentials:'omit', redirect:'error'});
+      if (image.status === 200 && image.headers.get('content-type')?.startsWith(HERO_TYPES.get(req.url)) &&
+          !/private|no-store/i.test(image.headers.get('cache-control') || '')) {
+        await cache.put(req.url, image.clone()).catch(() => {});
+      }
+      return image;
+    })());
     return;
   }
-  // Yalnız açıkça listelenen statik URL'ler. Sorgulu URL'ler ve API yanıtları önbelleğe girmez.
   if (!SHELL_URLS.has(req.url)) return;
   e.respondWith((async () => {
     try {
-      return await fetch(req, { cache: 'no-store' });
+      const response=await fetch(req, { cache: 'no-store' });
+      if (!transient(response.status)) return response;
+      const cache=await caches.open(CACHE);
+      return (await cache.match(req.url)) || response;
     } catch (_) {
       const cache = await caches.open(CACHE);
       return (await cache.match(req.url)) || Response.error();

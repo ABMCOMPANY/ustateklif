@@ -1,5 +1,8 @@
 -- TamIsim Sprint 2 regression matrix. Every fixture and mutation is rolled back.
 begin;
+-- Existing review and ownership suite simulates the intake-enabled state only in rollback.
+drop policy beta_document_hold on storage.objects;
+drop policy beta_document_metadata_hold on public.professional_verifications;
 set local statement_timeout='90s';
 
 do $test$
@@ -140,8 +143,10 @@ begin
 
   -- 14: verification insert is user-scoped; admin review is backend-authorized.
   execute 'reset role'; perform set_config('request.jwt.claim.sub',expert::text,true); execute 'set local role authenticated';
+  insert into storage.objects(bucket_id,name,owner_id)
+    values('verification-docs',expert||'/'||verification_id||'.pdf',expert::text);
   insert into public.professional_verifications(user_id,category,verification_type,document_type,storage_path)
-    values(expert,'klima','certificate','rollback','rollback/'||verification_id)
+    values(expert,'klima','certificate','rollback',expert||'/'||verification_id||'.pdf')
     returning id into verification_id;
   denied:=false; begin perform public.admin_review_verification(verification_id,'approved',null);
   exception when insufficient_privilege then denied:=true; end;

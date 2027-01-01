@@ -79,7 +79,58 @@ select set_config('request.jwt.claim.sub','2e687688-b840-4fc3-88fe-2ad8d206b716'
 select public.propose_listing_appointment((select listing_id from _s6_ids),now()+interval '1 day',0);
 
 select set_config('request.jwt.claim.sub','994f3165-3682-47a5-86a4-85cda75353b7',true);
+-- Access checks also apply to idempotent proposal and acceptance paths.
+savepoint blocked_appointment;
+insert into public.user_blocks(blocker_id,blocked_id)
+values ('994f3165-3682-47a5-86a4-85cda75353b7','2e687688-b840-4fc3-88fe-2ad8d206b716');
+do $test$ begin
+  begin
+    perform public.accept_listing_appointment((select listing_id from _s6_ids),1);
+    raise exception 'Blocked acceptance';
+  exception when sqlstate '42501' then null; end;
+  perform set_config('request.jwt.claim.sub','2e687688-b840-4fc3-88fe-2ad8d206b716',true);
+  begin
+    perform public.propose_listing_appointment((select listing_id from _s6_ids),now()+interval '1 day',0);
+    raise exception 'Blocked proposal replay';
+  exception when sqlstate '42501' then null; end;
+end $test$;
+rollback to blocked_appointment;
+
 select public.accept_listing_appointment((select listing_id from _s6_ids),1);
+
+savepoint suspended_appointment;
+update public.profiles set account_status='suspended' where id='2e687688-b840-4fc3-88fe-2ad8d206b716';
+do $test$ begin
+  begin
+    perform public.accept_listing_appointment((select listing_id from _s6_ids),1);
+    raise exception 'Acceptance replay with suspended customer';
+  exception when sqlstate '42501' then null; end;
+end $test$;
+rollback to suspended_appointment;
+savepoint slot_review;
+insert into public.admin_users(user_id) values ('2d79e6e0-0ce6-4fed-abf1-e156d2bd2a5b') on conflict do nothing;
+do $slot$
+declare lid bigint:=(select listing_id from _s6_ids); t uuid;
+begin
+ insert into public.support_requests(user_id,subject,message,appointment_listing_id,appointment_revision,appointment_issue)
+ values(auth.uid(),'Cancel','Synthetic request',lid,2,'cancel') returning id into t;
+ set local role authenticated;
+ begin
+  perform public.release_appointment_slot(t,'Not allowed');
+  raise exception 'Non-admin released slot';
+ exception when insufficient_privilege then null; end;
+ perform set_config('request.jwt.claim.sub','2d79e6e0-0ce6-4fed-abf1-e156d2bd2a5b',true);
+ perform public.release_appointment_slot(t,'Synthetic answer');
+ perform public.release_appointment_slot(t,'Synthetic answer');
+ reset role;
+ if (select count(*) from public.notifications where listing_id=lid and type='appointment_released')<>2 then raise exception 'Slot notifications'; end if;
+ perform set_config('request.jwt.claim.sub','2e687688-b840-4fc3-88fe-2ad8d206b716',true);
+ perform public.propose_listing_appointment(lid,now()+interval '2 days',3);
+ perform set_config('request.jwt.claim.sub','994f3165-3682-47a5-86a4-85cda75353b7',true);
+ perform public.accept_listing_appointment(lid,4);
+ if (select state from public.listing_workflows where listing_id=lid)<>'scheduled' then raise exception 'Slot reschedule'; end if;
+end $slot$;
+rollback to slot_review;
 
 do $test$ begin
   if (select state from public.listing_workflows where listing_id=(select listing_id from _s6_ids))<>'scheduled' then raise exception 'T06 appointment schedule'; end if;
@@ -104,7 +155,7 @@ do $test$ begin
   begin
     perform public.advance_listing_workflow((select listing_id from _s6_ids),'in_progress',2,'00000000-0000-4000-8000-000000000003');
     raise exception 'T09 stale revision accepted';
-  exception when sqlstate '40001' then null; end;
+  exception when sqlstate 'PT409' then null; end;
 end $test$;
 select public.advance_listing_workflow((select listing_id from _s6_ids),'in_progress',3,'00000000-0000-4000-8000-000000000003');
 select public.advance_listing_workflow((select listing_id from _s6_ids),'completion_requested',4,'00000000-0000-4000-8000-000000000004');
