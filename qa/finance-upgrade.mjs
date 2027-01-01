@@ -8,7 +8,7 @@ const dir='supabase/migrations/'
 const files=readdirSync(dir).filter(name=>name.endsWith('.sql')).sort()
 const boundary=files.indexOf(target)
 assert(boundary>0,'Missing finance upgrade boundary')
-const db=new PGlite()
+const db=process.argv.includes('--native')?await (await import('./native-upgrade.mjs')).nativeUpgrade():new PGlite()
 const run=path=>db.exec(readFileSync(path,'utf8'))
 const rows=async sql=>(await db.query(sql)).rows
 
